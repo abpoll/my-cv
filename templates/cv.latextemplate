@@ -301,6 +301,13 @@
 \vspace*{-1em}
 \printbibliography[type=inproceedings, keyword={presentation}, heading=none]
 
+%% Conference Panels
+\section{conference panels}
+
+\mbox{}\vspace{-\dimexpr\baselineskip\relax}
+\vspace*{-1em}
+\printbibliography[type=inproceedings, keyword={panel}, heading=none]
+
 %% Conference Posters
 \section{conference posters}
 
