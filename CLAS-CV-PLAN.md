@@ -96,6 +96,32 @@ The CLAS template groups service by scope (Profession, Department, College, Univ
 * Consider splitting free-text titles into `role` and `activity` (for example "Co-Chair" + "CIROH Decision Support Developers Conference Planning Committee"). Many titles currently bake the role into the sentence ("Invited Participant at ..."). The CLAS rows read "[Organization], [Committee], [Role]", so structured fields serve both formats. This is optional; it requires a template update for the LaTeX service section.
 * Entries that do not fit a CLAS scope can go to **Professional Development Activities**, or to a **custom scope** (the template allows "[Scope of Service]" as its own section). A custom scope, for example "Policy and Practice Engagement" for work with agencies and decision-makers, is worth considering because that engagement is a strength of the record, especially for CIROH-style audiences.
 
+### Entry shape and audience policy
+
+Proposed fields for each `service.yml` entry:
+
+```yaml
+- title: "Search Committee: Human Dimensions of Climate Change"
+  role: Member            # CLAS asks for role; chair vs. member matters
+  org: "School of Earth, Environment, and Sustainability, University of Iowa"
+  scope: department       # lowercase: profession, department, college, university, community, ...
+  start: 2026
+  end: 2026
+  # hide_from: [professional]   # optional override, used rarely
+```
+
+* **`org` is required for every entry.** The current LaTeX service template prints `title, org. years.`; without `org` it prints a stray ", ." (a `scope` or `cv` key alone is ignored by the template). CLAS department, college, and university rows also want the institution.
+* **Each output decides what to show by scope; an entry-level flag is only an override.** A per-entry flag on every entry is easy to forget and has to be maintained forever; a rule per output is written once. The override is named for its effect (`hide_from`), not `cv: clas`, which does not say whether it means "only" or "also".
+* Audience policy (first proposal, to be revised after the colleague examples):
+
+| Output | Service treatment |
+|---|---|
+| CLAS Standard CV | All scopes, with role, organization, and dates. Service is an evaluated area, so completeness and workload signal matter. |
+| Professional CV | Profession and policy/practice entries in full; department, college, and university entries in one compact subsection (an assistant professor's internal service is expected, and it costs a few lines). Switching this policy later is a one-line template change because each entry carries a `scope`. |
+| 2-page CV | One summary line (hand-edited). |
+
+* The search committee entry above resolves the earlier `[confirm]` on its unit: department scope. Confirm the `org` wording and role.
+
 ### First-pass scope assignments (to review)
 
 | # | Entry | Proposed scope | Note |
