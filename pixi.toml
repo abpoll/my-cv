@@ -8,7 +8,11 @@ version = "0.1.0"
 python = ">=3.10"
 jinja2 = "*"
 pyyaml = ">=5.1"
+python-docx = ">=1.2.0,<2"
+bibtexparser = ">=2.1.0,<3"
 
 [tasks]
 # Regenerate docs/Pollack-CV.tex from the YAML data and the template
 build-cv = "python generate_cv.py"
+# Generate the CLAS Standard CV (.docx) into docs/Pollack-CLAS-CV.docx
+build-clas = "python generate_clas_cv.py"
