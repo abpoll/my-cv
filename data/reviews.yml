@@ -1,0 +1,37 @@
+# Manuscript (journal) peer review, recorded per year. Used by generate_clas_cv.py.
+#
+# Format: a year (as the key) followed by the journals you reviewed for that year.
+# List a journal once per manuscript reviewed, so two reviews for the same journal
+# in one year means two lines (the CV prints "Water Resources Research (2)").
+#
+#   2026:
+#     - Water Resources Research
+#     - Water Resources Research
+#     - Earth's Future
+#
+# `undated` holds journals you know you reviewed for but have not yet assigned to a
+# year. Move each journal into the right year as you reconstruct it (reviewer
+# confirmation emails, journal dashboards, Web of Science / Publons records), then
+# delete this list when it is empty. The LaTeX CV still reads peerreview.yml for now.
+
+undated:
+  - Business & Economics
+  - Climate Risk Management
+  - Climatic Change
+  - Communications Earth & Environment
+  - Earth's Future
+  - Ecological Economics
+  - Economics of Disasters and Climate Change
+  - Environmental Modelling & Software
+  - Journal of Catastrophe Risk and Resilience
+  - Journal of Housing Economics
+  - Journal of Open Source Software
+  - Land Economics
+  - Natural Hazards
+  - Natural Hazards and Earth System Sciences
+  - Nature Climate Change
+  - Nature Communications
+  - Nature Sustainability
+  - Proceedings of the National Academy of Sciences
+  - Royal Society Open Science
+  - Water Resources Research

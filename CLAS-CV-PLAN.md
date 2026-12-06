@@ -1,6 +1,6 @@
 # Plan: generate the yearly CLAS Standard CV (.docx) from this repo
 
-**Status:** planning. No generator code exists yet. One colleague example has arrived (see below); development starts after more examples and the tooling decision.
+**Status:** first draft generator built (`generate_clas_cv.py`, `pixi run build-clas`). The data fields still needed are listed in [CLAS-DATA-GUIDE.md](CLAS-DATA-GUIDE.md); the generator highlights each gap as a yellow `[TODO]` in the document.
 
 ## Goal
 
@@ -241,25 +241,25 @@ The CLAS structure suggests several improvements to the professional CV, indepen
 
 Each of these changes the professional CV and should be a separate, reviewable commit.
 
-## Known data issues to fix first
+## Known data issues
 
-* `bibliography/conferences.bib` has duplicate keys (`Helgeson2024-agu`, `Bhaduri2024-agu`, `Pollack2024-agu`); biber skips the duplicates, so entries are missing from every output.
-* `Turek2026-dmdu` and `Hegde2026-dmdu` are identical entries.
-* `Pollack2026-dmdu` has a doubled `and` in the author list.
-* "Society of Decision Making ..." appears in conference `location` fields; the name is "Society for Decision Making Under Deep Uncertainty".
-* The Gourevitch REEP entry has placeholder volume and pages and prints "Liao, Y. (," because of "(Penny)" in the name.
-* biber warns "comma(s) at end of name" for some entry (present before any CLAS work).
+Fixed since the first version of this plan: the duplicate conference keys, the doubled `and` in `Pollack2026-dmdu`, and the duplicate Turek/Hegde entry.
 
-## Proposed build order
+Still open (in the bibliography repo):
 
-1. Collect examples; answer the open questions; finalize the section list.
-2. Work on the `clas-cv` branch (created off `main`; never commit this work to `main` directly). Copy the template into `templates/`.
-3. Fix the data issues above, then add the bib fields and YAML keys; check `git diff docs/Pollack-CV.tex` after each batch.
-3a. Reorganize `service.yml` by scope (new entries, `scope` key, optional role/activity split) and update the LaTeX service section. This is an intentional change to the professional CV, in its own commit. The other template ideas above follow the same rule, one commit each.
-4. Write `generate_clas_cv.py`: load data, normalize authors to "Last, F. M.", fill the top block, then one function per section that clones the template's example table and fills it (handling split runs). Remove sections that do not apply.
-5. Add a pixi task (for example `pixi run build-clas`) and write output to `docs/Pollack-CLAS-CV.docx`.
-6. Test: open in Word and compare against the template and the colleague examples; check hyperlinks, page-number header, and that the LaTeX CV output is unchanged.
-7. Document the workflow in `README.md`.
+* "Society of Decision Making ..." (should be "Society for Decision Making ...") remains in two conference `location` fields (`conferences.bib`, the Denver and Delft entries).
+* The Gourevitch REEP entry has placeholder volume and pages (the generator skips them) and a name with a parenthetical, "(Penny)".
+* biber warns "comma(s) at end of name" for some entry.
+
+## Build order and progress
+
+1. Done: collect the first colleague example; decide on `python-docx`; copy the template into `templates/` (`CLAS-Standard-CV-template.docx`).
+2. Done: first-draft generator `generate_clas_cv.py` with a pixi task (`build-clas`) and a `clas:` block in `_config.yml`. It rebuilds the template's look (styles, table widths, page-number header), highlights missing data, and supports the fields in the data guide (months, grant groups and award numbers, scope grouping, service categories, per-year reviews). The LaTeX template ignores pending grants, so they cannot leak onto the professional CV.
+3. Next (you): add the data fields in [CLAS-DATA-GUIDE.md](CLAS-DATA-GUIDE.md); rebuild after each batch and watch the `[TODO]` count drop. After any data edit check `git diff docs/Pollack-CV.tex`.
+4. Next: review the Word file in Word (page breaks, table widths, fonts); fix layout issues in the generator.
+5. Reorganize `service.yml` by scope and update the LaTeX service section (an intentional change to the professional CV, its own commit). Other template ideas listed below follow the same rule.
+6. Optional: student/postdoc author underlines, software and dataset entries, media annotations, and a LaTeX template change that builds the peer-review list from `reviews.yml`.
+7. Document the yearly workflow in `README.md` (pending).
 
 ## Definition of done
 

@@ -1,0 +1,9 @@
+# Professional society memberships. Used by generate_clas_cv.py (not by the LaTeX CV).
+# Use `end: present` for current memberships. Add one entry per organization.
+#
+# - name: American Geophysical Union
+#   start: 2019
+#   end: present
+# - name: Society for Risk Analysis
+#   start: 2022
+#   end: 2024
