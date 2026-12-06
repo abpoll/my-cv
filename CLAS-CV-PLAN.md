@@ -1,6 +1,6 @@
 # Plan: generate the yearly CLAS Standard CV (.docx) from this repo
 
-**Status:** planning. No generator code exists yet. Development starts when example CVs arrive from colleagues.
+**Status:** planning. No generator code exists yet. One colleague example has arrived (see below); development starts after more examples and the tooling decision.
 
 ## Goal
 
@@ -13,7 +13,7 @@ Produce the University of Iowa CLAS Standard CV, a Word (`.docx`) file required 
 * Since fall 2024 the "Ten-Day Enrollment" column is no longer required in the teaching chart. The template's teaching table header still reads "Final Enrollment"; whether that column is still expected is unknown.
 * No page limit or other instructions have been found. Nothing is entered into an online system.
 
-The wording ("modify your CV to match") suggests a visual match is the standard, not an identical Word structure. Unconfirmed; the colleague examples should settle it.
+The wording ("modify your CV to match") suggests a visual match is the standard, not an identical Word structure. The first colleague example confirms this: he customizes the format freely without pushback.
 
 ## Decisions so far
 
@@ -21,22 +21,29 @@ The wording ("modify your CV to match") suggests a visual match is the standard,
 2. **Tool:** a Python script (proposed name `generate_clas_cv.py`), not a LaTeX template. LaTeX cannot produce this Word file, and Pandoc cannot reproduce the template's table layout. Use `python-docx`, added through pixi (`pixi add python-docx`), reusing the YAML loading in `generate_cv.py`.
 3. **Single source of truth:** extend the existing `data/*.yml` and bibliography rather than keeping a separate data set.
 4. **Publications and conferences:** add custom fields directly to the `.bib` entries (see "Data to add"). Tested on a scratch copy: biber raises no new warnings and the LaTeX output is unchanged.
-5. **Advising:** do not add per-term entries. The script aggregates the existing entries into the "Student Mentoring Summary".
+5. **Advising:** do not add per-term entries. The Student Mentoring Summary table is dropped (the colleague example omits it); the detailed list is grouped by degree and role from the existing entries.
 6. **Protect the LaTeX CV:** only add optional keys or new files the LaTeX template does not read. After any data edit run `pixi run build-cv` and `git diff docs/Pollack-CV.tex`; the diff should show only intended changes. The exception is deliberate improvements to the professional CV (such as grouping service by scope), which get their own commits.
 
-## Open questions (waiting on colleague examples or CLAS)
+## Open questions
+
+Answered by the first colleague example (Dannenberg CV and email, December 2026):
+
+| Question | Answer |
+|---|---|
+| Report window | The header says "Report includes January 1, 2011 to October 31, 2026"; the body lists the **full record**. He always lists the full record unless explicitly asked otherwise. |
+| Fidelity to the template | Not a concern. He modifies the CLAS format freely and has "never got pushback": simple tables for teaching and grants, extra subheadings. He copied the table style from another colleague. |
+| Separate review CV? | No. He maintains one CV in CLAS format and uses it for everything, because two were too much to maintain. |
+| Enrollment column | Still present in a 2026 CV (per-term enrollments listed), so record it. |
+| Drop non-applicable sections? | Yes; his CV omits Licensures, Professional Mentoring, creative works, patents, and similar. |
+| Mentoring summary by term? | Not in his CV. He lists students by degree and role instead. The "Student Mentoring Summary" table can be dropped, so no aggregation is needed. |
+
+Still open:
 
 | Question | Why it matters | Who to ask |
 |---|---|---|
-| What date range goes in "Report includes [Start] to [End]", and does the body list only that period or the full record? | Determines filtering of every section. | Colleagues; Rachel Spengler (CLAS contact) |
-| How closely must the formatting match (real tables vs. visually equivalent)? | Determines how much of the template XML to preserve. | Colleagues; Rachel Spengler |
-| Is the "Final Enrollment" column still expected? | Whether to record enrollment in `teaching.yml`. | Colleagues |
-| Do people drop non-applicable sections or leave them with "None"? | Output structure. | Colleagues |
-| Is the review CV different from their general CV? | Which sections to keep. | Colleagues |
+| Do other colleagues format the same way? | More examples confirm which customizations are normal. | Other colleagues; Rachel Spengler if needed |
 | Does "lead" mean first or corresponding author, or "led the work"? | Consistency of the `contribution` field. | Adam |
-| Does the mentoring summary need terms (Fall/Spring) or are years enough? | Advising has years only. | Colleagues |
-
-A draft email to colleagues was written; the same two formatting and window questions can go to Rachel Spengler.
+| Do you want the CLAS-format CV to become the single master CV (as in the example), or keep the LaTeX CV separate? | Determines how much effort goes into the Word output versus shared structure. | Adam |
 
 ## The template, as inspected
 
@@ -60,10 +67,10 @@ Top-level headings in the template: Education and Professional History; Teaching
 | Honors and Awards | `awards.yml` | Present. Decide which BU fellowships to include. |
 | Memberships | none | New file (for example `memberships.yml`): organization, start/end year. |
 | Licensures and Certifications | none | Likely drop unless applicable. |
-| Courses Taught at Iowa / Additional Courses | `teaching.yml` | Present. Add `enrollment` only if still expected. |
+| Courses Taught at Iowa / Additional Courses | `teaching.yml` | Present. Add `enrollment` per term (still expected; the example lists it). Render as one table: Term, Course#, Title, Final Enrollment. |
 | Innovations in Teaching | none | Optional; for example the FAIR analyses module. |
-| Student Mentoring Summary | `advising.yml` | Aggregate in the script by year, type, and role (strip the "(with ...)" parenthetical). Add optional `students: N` for the capstone team. `end: present` counts through the review year. |
-| Student Mentoring (detail) | `advising.yml` | Template wants month and year; data has years only. Add optional start/end months, or print years. |
+| Student Mentoring Summary | none | Dropped (the example omits it). |
+| Student Mentoring (detail) | `advising.yml` | Group by degree and role (Postdoctoral; PhD - Advisor; committee roles; Undergraduate). Add optional start/end months and a status (completed / in progress); data has years only. |
 | Professional Mentoring | none | Likely drop unless applicable. |
 | Publications: Refereed Articles | `bibliography/my-papers.bib` (`article`) | Add `contribution`; script appends `*` to `****`. |
 | Publications In Progress | same (`unpublished`) | Add `contribution`. |
@@ -84,6 +91,46 @@ Top-level headings in the template: Education and Professional History; Teaching
 * The script prints every entry missing these fields so none is silently left unmarked.
 
 **YAML:** optional keys only, as listed in the section map. Remember the loader reads every value as a string.
+
+## What the Dannenberg example shows (structure to copy)
+
+* **Header:** name, school, report window, run date, then a small contact table (address, phone, e-mail).
+* **Tables everywhere.** Education, positions, honors, and memberships use the template's date | details tables. Teaching is one table: Term (multiple terms stacked per course) | Course# | Title | Final Enrollment (one number per term). Grants are one wide table: Years | Amount | Source/Award# | Personnel | Title, in three groups: Funded - External (with a total amount in the heading), Funded - Internal (with total), In Review/Pending - External.
+* **Student mentoring** is grouped by degree and role: Postdoctoral; PhD - Advisor; MA - Advisor; PhD - Dissertation Committee Member; MS/MA - Thesis Committee Member; Undergraduate. Each row is "Mon YYYY - Mon YYYY | Last, First, Field, Institution; Completed / In progress".
+* **Publications** are split into Refereed Articles, Non-refereed Articles, Refereed Book Chapters, Software, Data (29 entries), then Publications in progress: Under review and Working drafts. Each entry starts with the contribution marker (`*` to `****`). A legend line says "Underlined = student/postdoctoral author", which signals mentoring.
+* **Presentations** are grouped as "Scope - Type" (Department - Colloquium; Workshops and Webinars; International - Oral; International - Poster; National - Oral; National - Poster; University - Poster), with student/postdoc presenters underlined.
+* **Service** under Profession adds subheadings that are not in the template: External Grant Proposal Panels/Reviews, Internal Grant Proposal Panels/Reviews, Journal Editor, Manuscript Reviews (one row per year with a count and the journals), Workshop/Conference Session Organization. Then Department, College, University, Community.
+
+Implications for this repo:
+
+* Data additions to consider: `enrollment` per term in `teaching.yml`; month-year start/end and a status (completed / in progress) in `advising.yml`; a total amount and grouping (funded external, internal, pending) in `grants.yml`; `scope` and presentation type for talks; per-year manuscript review counts (today `peerreview.yml` lists journals without years).
+* Candidate bib additions: a marker for student/postdoc coauthors (for example a field listing their last names) to underline them on every CV.
+* Candidate section additions for the repo's publication list: Software and Data (datasets, code releases), if you have them as citable outputs.
+* The "Student Mentoring Summary" aggregation described earlier is dropped.
+
+## Tooling options (exploration)
+
+Two colleagues have moved from the same Python + LaTeX starting point. Findings below come from an agent's reading of their public repositories (README, config, workflow, and some templates; not every file), so details marked "not determined" were not checked.
+
+| | Current repo (this one) | Typst (`jdossgollin/my-cv`) | Quarto (`vsrikrish/my-cv`) |
+|---|---|---|---|
+| Source | YAML + BibTeX submodule | YAML + BibTeX (submodules; data private) | YAML + BibTeX (submodules) |
+| Build | Python/Jinja renders `.tex`; XeLaTeX + biber | Python/Jinja (uv) renders `.typ`; `typst compile` | `quarto render` with Lua shortcodes and filters; XeLaTeX (memoir) for PDF, TinyTeX in CI |
+| Bibliography | biblatex-publist via biber | Not determined | Lua filter converts BibTeX to CSL-JSON and formats entries; no biber |
+| Outputs found | PDF | PDF; Excel grants export | PDF and a single self-contained HTML page from the same source |
+| Word (.docx) | none | none found | none found (but Quarto itself can render docx) |
+| Install weight | MacTeX + biber | Single Typst binary | Quarto (plus LaTeX for the PDF unless the Typst engine is used) |
+| CI | removed | GitHub Actions (tests, build, publish to gh-pages) | GitHub Actions (render and commit PDF/HTML) |
+
+Assessment so far:
+
+* The valuable, portable asset is the **data layer** (YAML + BibTeX, plus the fields added for CLAS). The rendering layer is swappable. Keep the data model tool-agnostic.
+* Neither colleague's repo shows a Word output, so the CLAS `.docx` needs its own path whichever PDF tool is used.
+* **Typst** would mainly replace the LaTeX/biber toolchain with a faster, simpler one. It does not solve Word output.
+* **Quarto** is the only option here that could produce PDF, HTML, and `.docx` from a single source (Quarto/Pandoc can render docx using a reference document for styles). The colleague example says a simplified, table-based CLAS layout is acceptable, which makes Pandoc-style output more viable than first assumed. Untested: how well a reference document reproduces the template's styles and the date | details tables, and how much Lua is needed for CV-style bibliography entries (numbering, bold own name, underlined student authors).
+* Switching the PDF pipeline is a larger migration than building the Word output, and the 2-page CV and template were only just stabilized in LaTeX.
+
+Proposed evaluation (time-boxed, after more examples arrive): build the same three sections (education, teaching table, one service scope) in (a) python-docx over the real CLAS template and (b) Quarto to docx with a reference document; compare effort, fidelity, and how each would carry the full record. Decide the PDF pipeline separately.
 
 ## Reorganizing `service.yml` by scope (benefits both CVs)
 
