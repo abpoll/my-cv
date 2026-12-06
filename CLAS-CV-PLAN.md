@@ -1,6 +1,6 @@
 # Plan: generate the yearly CLAS Standard CV (.docx) from this repo
 
-**Status:** first draft generator built (`generate_clas_cv.py`, `pixi run build-clas`). The data fields still needed are listed in [CLAS-DATA-GUIDE.md](CLAS-DATA-GUIDE.md); the generator highlights each gap as a yellow `[TODO]` in the document.
+**Status:** first draft generator built (`generate_clas_cv.py`, `pixi run build-clas`). The data fields still needed are listed in `build-docs/CLAS-DATA-GUIDE.md` (local working document, not tracked in git); the generator highlights each gap as a yellow `[TODO]` in the document.
 
 ## Goal
 
@@ -255,7 +255,7 @@ Still open (in the bibliography repo):
 
 1. Done: collect the first colleague example; decide on `python-docx`; copy the template into `templates/` (`CLAS-Standard-CV-template.docx`).
 2. Done: first-draft generator `generate_clas_cv.py` with a pixi task (`build-clas`) and a `clas:` block in `_config.yml`. It rebuilds the template's look (styles, table widths, page-number header), highlights missing data, and supports the fields in the data guide (months, grant groups and award numbers, scope grouping, service categories, per-year reviews). The LaTeX template ignores pending grants, so they cannot leak onto the professional CV.
-3. Next (you): add the data fields in [CLAS-DATA-GUIDE.md](CLAS-DATA-GUIDE.md); rebuild after each batch and watch the `[TODO]` count drop. After any data edit check `git diff docs/Pollack-CV.tex`.
+3. Next (you): add the data fields in `build-docs/CLAS-DATA-GUIDE.md` (local working document, not tracked in git); rebuild after each batch and watch the `[TODO]` count drop. After any data edit check `git diff docs/Pollack-CV.tex`.
 4. Next: review the Word file in Word (page breaks, table widths, fonts); fix layout issues in the generator.
 5. Reorganize `service.yml` by scope and update the LaTeX service section (an intentional change to the professional CV, its own commit). Other template ideas listed below follow the same rule.
 6. Optional: student/postdoc author underlines, software and dataset entries, media annotations, and a LaTeX template change that builds the peer-review list from `reviews.yml`.

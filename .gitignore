@@ -324,3 +324,9 @@ Temporary Items
 # pixi environments
 .pixi/*
 !.pixi/config.toml
+
+# Working documents (planning guides and annotated copies); not part of the CV build
+build-docs/
+
+# Word lock files
+~$*
