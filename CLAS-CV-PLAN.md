@@ -18,7 +18,7 @@ The wording ("modify your CV to match") suggests a visual match is the standard,
 ## Decisions so far
 
 1. **Output:** a `.docx` that follows the CLAS template's layout. Sections that do not apply (creative works, patents, performances, and so on) are dropped.
-2. **Tool (provisional): Quarto**, chosen for portability, a possible web version for abpoll.github.io, and a reference `.docx` for styles. Fallback if the spike fails: a `python-docx` script over the real CLAS template (proposed `generate_clas_cv.py`). A LaTeX template cannot produce the Word file. The professional LaTeX CV stays as is until after the deadline.
+2. **Tool: `python-docx`** (a Python script, proposed `generate_clas_cv.py`, run as a pixi task). It opens the CLAS template as a style base (page setup, styles, header with page number), clears the body, and writes the content with the template's styles. Chosen because the Word file is the priority, Python is already needed to read the data, and writing the `.docx` directly gives the most control with the fewest moving parts. Quarto and Typst were considered and deferred (see "Later options"). The professional LaTeX CV stays as is.
 3. **Single source of truth:** extend the existing `data/*.yml` and bibliography rather than keeping a separate data set.
 4. **Publications and conferences:** add custom fields directly to the `.bib` entries (see "Data to add"). Tested on a scratch copy: biber raises no new warnings and the LaTeX output is unchanged.
 5. **Advising:** do not add per-term entries. The Student Mentoring Summary table is dropped (the colleague example omits it); the detailed list is grouped by degree and role from the existing entries.
@@ -132,34 +132,27 @@ Assessment so far:
 
 Proposed evaluation (time-boxed, after more examples arrive): build the same three sections (education, teaching table, one service scope) in (a) python-docx over the real CLAS template and (b) Quarto to docx with a reference document; compare effort, fidelity, and how each would carry the full record. Decide the PDF pipeline separately.
 
-## Direction: Quarto (provisional), with a spike first
+## Direction: `python-docx` now; other tools later
 
-**Why Quarto:** portable (one tool, one install via pixi: `quarto` 1.11.9 is on conda-forge, about 24 MB); one source for Word, HTML, and PDF; a web CV for abpoll.github.io; a reference `.docx` carries fonts, headings, table style, margins, and the page-number header into the Word output; and a second, **public** version with sections removed or styled differently is possible.
+Decision (December 2026): the priority is the Word CV for the annual review, so use the simplest path that gives control over the output.
 
-**Public version:** keep one data set and decide visibility in two places. (1) Data-level flags (`hide_from` and scope rules, see the service section) so every output filters the same way. (2) Quarto-native options for style and layout differences, such as project profiles (`quarto render --profile public`) and conditional blocks (`content-visible`); confirm exact syntax in the spike.
+**Approach:**
+* Open the CLAS template with `python-docx`, keep its page setup, styles (`heading`, `section2`, `section3`), margins, and page-number header, remove the body, and write the content with those styles. This avoids the template's placeholder text and split runs.
+* Use tables for entries (date | details), teaching, and grants, as in the colleague example; the exact template table XML does not need to be cloned.
+* Filter content with the data flags (`scope`, `hide_from`) so a public or shortened Word variant is possible from the same script.
 
-**How content gets rendered (to decide in the spike):**
-* Option A: reuse the approach in `vsrikrish/my-cv` (Lua shortcodes and a Lua bibliography filter). A working reference and a colleague to ask, but the filter has LaTeX and HTML branches and would need a Word branch, and Lua is a new language to maintain.
-* Option B: a Python step (inside the `.qmd` as a code cell with `output: asis`, or a pre-render script) that reads the YAML and `.bib` files and emits Markdown (tables, numbered lists). One formatting function then serves Word, HTML, and PDF, with full control over bolding your name, contribution markers, and underlined student authors. Python is already used in this repo.
-
-**Spike (about half a day, go/no-go):** in a throwaway branch or scratch folder, render these from your real data to `.docx` using a reference `.docx` made from the CLAS template, and to HTML:
-1. Header block: name, school, report window, run date, contact table.
-2. Education and positions as "date | details" tables.
-3. Teaching table: Term, Course#, Title, Final Enrollment.
-4. Five publications with contribution markers, bold own name, and one underlined student author.
-5. One presentation group ("International - Oral") and one service scope.
-6. Render the same Markdown with Quarto's Typst format (`format: typst`) to a PDF and check that it looks reasonable. Typst is a PDF engine, separate from the Lua-versus-Python content question: it would replace XeLaTeX and biber (no MacTeX), but it does not affect the Word output. This only informs the post-deadline PDF decision.
-
-Pass criteria, checked in Word: fonts and 0.5 in margins match the template; entry tables look like the template (narrow date column, no stray borders); the header shows a working page number; links work; underline and bold survive; the same Markdown builds a sensible HTML page; a `public` variant omits a chosen section. If it fails, fall back to `python-docx` over the real template.
+**First milestone:** a first draft `docs/Pollack-CLAS-CV.docx` built from the data that already exists, with clearly marked gaps for missing fields (enrollment, contribution markers, months and status for advising, and so on). Review it in Word, then fill gaps section by section.
 
 **Timeline (deadline in a little over a month; confirm the exact date):**
-* Week 1: spike and go/no-go. Start filling data fields (tool-independent).
-* Weeks 2-3: finish data fields (enrollment, months and status for advising, scopes for service, `contribution` for publications, grant grouping), then build all CLAS sections.
-* Week 4: review in Word, fix, compare against the colleague example.
-* Last week: buffer. Fallback is to generate about 90% and finish by hand in Word.
-* After the deadline: HTML on abpoll.github.io, the public variant, and the decision on the PDF engine.
+* Week 1: first draft from existing data; start filling data fields.
+* Weeks 2-3: finish data fields; complete all sections.
+* Week 4: review in Word, compare against the colleague example, fix.
+* Last week: buffer. Fallback is to finish small items by hand in Word.
 
-Data preparation is useful under any tool, so it can start now without waiting for the spike.
+## Later options (after the deadline)
+
+* **Quarto** could give one source for Word, HTML (for abpoll.github.io), and PDF, and a Quarto-native public profile. Its Word output goes through Pandoc with a reference `.docx`, which gives less control than writing the file with `python-docx`. The YAML and bib data work done now is tool-independent and would carry over.
+* **Typst** (a PDF engine, also available inside Quarto) would replace XeLaTeX and biber. It does not affect the Word output and does not improve the current working LaTeX CV enough to prioritize.
 
 ## Reorganizing `service.yml` by scope (benefits both CVs)
 
