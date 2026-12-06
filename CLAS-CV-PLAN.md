@@ -148,6 +148,7 @@ Proposed evaluation (time-boxed, after more examples arrive): build the same thr
 3. Teaching table: Term, Course#, Title, Final Enrollment.
 4. Five publications with contribution markers, bold own name, and one underlined student author.
 5. One presentation group ("International - Oral") and one service scope.
+6. Render the same Markdown with Quarto's Typst format (`format: typst`) to a PDF and check that it looks reasonable. Typst is a PDF engine, separate from the Lua-versus-Python content question: it would replace XeLaTeX and biber (no MacTeX), but it does not affect the Word output. This only informs the post-deadline PDF decision.
 
 Pass criteria, checked in Word: fonts and 0.5 in margins match the template; entry tables look like the template (narrow date column, no stray borders); the header shows a working page number; links work; underline and bold survive; the same Markdown builds a sensible HTML page; a `public` variant omits a chosen section. If it fails, fall back to `python-docx` over the real template.
 
