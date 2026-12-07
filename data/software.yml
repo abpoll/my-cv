@@ -4,6 +4,7 @@
 #
 - title: UNSAFE (An UNcertain Structure And Fragility Ensemble framework for property-level flood risk estimation)
   type: Software
+  contribution: lead
   url: https://github.com/abpoll/unsafe
   description: A package for adding parametric uncertainty to the national structure inventory and estimating flood losses with uncertain depth-damage relationships.
   published: 2025
@@ -11,6 +12,7 @@
   annotation: "18 Stars and 4 forks as of December 7, 2026."
 - title: Flood Depth-Damage Functions from HAZUS and 2015 North Atlantic Coast Comprehensive Study
   type: Dataset
+  contribution: lead
   url: https://zenodo.org/records/10027236
   description: A FAIR dataset for flood depth-damage functions commonly used in research and practice.
   published: 2023
