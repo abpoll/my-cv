@@ -306,6 +306,19 @@ class Builder:
     def rule(self):
         self.add(self.para_xml([], size=4, border_bottom=True, keep_next=True))
 
+    def header_rule(self):
+        """Thick line between the name block and the contact table, built like Dannenberg's:
+        a one-row, one-cell table with a heavy top border and a tiny empty paragraph."""
+        sides = "".join(f'<w:{x} w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+                        for x in ("top", "left", "bottom", "right", "insideH", "insideV"))
+        self.add(f'<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>{sides}</w:tblBorders>'
+                 '<w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" '
+                 'w:noHBand="0" w:noVBand="0"/></w:tblPr><w:tblGrid><w:gridCol w:w="10800"/></w:tblGrid>'
+                 '<w:tr><w:tc><w:tcPr><w:tcW w:w="10800" w:type="dxa"/><w:tcBorders>'
+                 '<w:top w:val="single" w:sz="12" w:space="0" w:color="auto"/><w:left w:val="nil"/>'
+                 '<w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders></w:tcPr>'
+                 '<w:p><w:pPr><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p></w:tc></w:tr></w:tbl>')
+
     def heading(self, text):
         self.add(self.para_xml(T(text), style="heading", keep_next=True, left=0, size=26))
 
@@ -471,6 +484,7 @@ def header_block(b, data):
     b.add(b.para_xml(T(f"{p['first_name']} {p['last_name']}"), style="Subtitle"))
     b.add(b.para_xml(T(p["department"], b=True), style="Dates", para_bold=True))
     b.add(b.para_xml(T(f"Curriculum Vitae as of {run_date}"), style="Dates"))
+    b.header_rule()
     addr = ", ".join(x for x in [p["address"].get("line1", ""), p["university"], p["address"].get("postcode", "")] if x)
     contact = [("Campus Address:", T(addr))]
     if p.get("phone"):
