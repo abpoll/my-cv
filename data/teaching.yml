@@ -1,27 +1,33 @@
+# Optional `kind`: omit for courses you taught; "ta" for teaching assistantships/fellowships;
+# "guest" for guest lectures or teaching modules. The CLAS CV prints each in its own subsection.
 classes:  
   - title: Seminar in Environment, Conservation, and Land Use
-    course: SEES 6300
+    course: "SEES: 6300"
     university: University of Iowa
     role: Primary Instructor
     semester: Fall
     year: 2026
+    enrollment: 5
   
   - title: Environmental Justice
-    course: SEES 4770
+    course: "SEES: 4770"
     university: University of Iowa
     role: Primary Instructor
     semester: Spring
     year: 2026
+    enrollment: 35
 
   - title: School of Earth, Environment, and Sustainability Foundations
-    course: SEES 5010
+    course: "SEES: 5010"
     university: University of Iowa
     role: Co-Instructor
     semester: Spring
     year: 2026
+    enrollment: 14
   
   - title: How to produce FAIR analyses
     course: ENGG 107
+    kind: guest
     university: Dartmouth College
     role: Developed and Presented Teaching Module in Bayesian Statistical Modeling and Computation Course
     semester: Winter
@@ -29,6 +35,7 @@ classes:
   
   - title: How to produce FAIR analyses
     course: ENGG 107
+    kind: guest
     university: Dartmouth College
     role: Developed and Presented Teaching Module in Bayesian Statistical Modeling and Computation Course
     semester: Winter
@@ -36,6 +43,7 @@ classes:
   
   - title: Data, Models and Analysis in Earth and Environment
     course: EE 270
+    kind: ta
     university: Boston University
     role: Teaching Fellow and Lab Instructor
     semester: Spring
@@ -43,6 +51,7 @@ classes:
 
   - title: Data, Models and Analysis in Earth and Environment
     course: EE 270
+    kind: ta
     university: Boston University
     role: Teaching Fellow and Lab Instructor
     semester: Spring
@@ -50,6 +59,7 @@ classes:
 
   - title: Software Development Fundamentals
     course: CSE 316
+    kind: ta
     university: Stony Brook University
     role: Teaching Assistant
     semester: Spring

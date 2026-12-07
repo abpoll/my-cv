@@ -14,24 +14,33 @@
 # confirmation emails, journal dashboards, Web of Science / Publons records), then
 # delete this list when it is empty. The LaTeX CV still reads peerreview.yml for now.
 
-undated:
-  - Business & Economics
+2026:
   - Climate Risk Management
   - Climatic Change
   - Communications Earth & Environment
   - Earth's Future
   - Ecological Economics
-  - Economics of Disasters and Climate Change
-  - Environmental Modelling & Software
   - Journal of Catastrophe Risk and Resilience
-  - Journal of Housing Economics
   - Journal of Open Source Software
-  - Land Economics
-  - Natural Hazards
-  - Natural Hazards and Earth System Sciences
   - Nature Climate Change
-  - Nature Communications
   - Nature Sustainability
   - Proceedings of the National Academy of Sciences
+2025:
+  - Climate Risk Management
+  - Communications Earth & Environment
+  - Earth's Future (2)
+  - Economics of Disasters and Climate Change
+  - Journal of Housing Economics
+  - Natural Hazards and Earth System Sciences (2)
+  - Nature Communications
+  - Regional Environmental Change
+2024:
+  - Environmental Modelling & Software
+  - Journal of Housing Economics
+  - Natural Hazards
   - Royal Society Open Science
+2023:
+  - Business & Economics
+2022:
+  - Land Economics
   - Water Resources Research

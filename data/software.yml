@@ -1,0 +1,17 @@
+# Software and data repositories you made or maintain that are NOT tied to one publication.
+# (Archives for a publication come from the `repo` field of that paper in the .bib file.)
+# Used by generate_clas_cv.py (not by the LaTeX CV).
+#
+- title: UNSAFE (An UNcertain Structure And Fragility Ensemble framework for property-level flood risk estimation)
+  type: Software
+  url: https://github.com/abpoll/unsafe
+  description: A package for adding parametric uncertainty to the national structure inventory and estimating flood losses with uncertain depth-damage relationships.
+  published: 2025
+  maintenance: active
+  annotation: "18 Stars and 4 forks as of December 7, 2026."
+- title: Flood Depth-Damage Functions from HAZUS and 2015 North Atlantic Coast Comprehensive Study
+  type: Dataset
+  url: https://zenodo.org/records/10027236
+  description: A FAIR dataset for flood depth-damage functions commonly used in research and practice.
+  published: 2023
+  annotation: "1,079 as of December 7, 2026."

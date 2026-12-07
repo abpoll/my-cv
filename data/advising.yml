@@ -1,8 +1,11 @@
+# type: Postdoctoral, Graduate, Undergraduate (advisees), Graduate Committee (committee member),
+# or Independent Study. degree: for graduate students. Undergraduate research awards
+# (for example ICRU) go in grants.yml, not here.
 advising: 
  - name: Camry Gach
    field: Undeclared
    university: Dartmouth College
-   role: WISP Research Internship Program Co-Mentor (with Klaus Keller)
+   role: Research Co-Mentor (with Klaus Keller)
    start: 2022
    end: 2023
    type: Undergraduate
@@ -48,7 +51,7 @@ advising:
    type: Undergraduate
 
  - name: Adam Strahorn
-   field:  Independent Creative Research by Undergraduates Fellow
+   field: School of Earth, Environment, and Sustainability
    university: University of Iowa
    role: Research Mentor
    start: 2026
@@ -66,8 +69,8 @@ advising:
  - name: Elif Korkmaz
    field: School of Earth, Environment, and Sustainability
    university: University of Iowa
-   role: Committee Member
+   role: Member
    start: 2026
    end: present
-   type: Graduate
+   type: Graduate Committee
    degree: Ph.D.

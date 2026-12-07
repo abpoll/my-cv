@@ -1,3 +1,12 @@
+# Grants and contracts.
+# Optional fields: number (award or contract #), ui_amount (University of Iowa share).
+# status: funded (default), pending ("In Review / Pending"), or unfunded ("Not Funded").
+# Pending and unfunded proposals are left off the LaTeX CV. internal: true marks internal awards.
+# When you are the PI, leave PI out (the Personnel column is dropped if no grant in a group
+# needs it). When someone else is PI, set PI: and role:. Optional `personnel` (free text,
+# separate people with ";") for others to name.
+# Undergraduate research awards: internal: true, funder (office), award (program, printed in
+# parentheses after the funder), student (printed as "Student: ..."), hide_from: latex.
 grants:
   - title: Development of urban flood forecasting services in the Caribbean and in Comoros
     funder: World Meteorological Organization
@@ -6,10 +15,59 @@ grants:
     start: 2026
     end: 2026
     amount: 1,201,553
+    status: funded
   - title: Contribute to the Integrated Coastal Modeling (ICoM) project, Subaward to Dartmouth College from Battelle
     funder: DOE-Prime
+    number: 709475
     PI: Klaus Keller
     role: Co-Principal Investigator
     start: 2023
     end: 2025
     amount: 231,794
+    status: funded
+  - title: From Earth Observations to Action on the Full Costs of Agricultural Flooding
+    funder: NASA
+    role: Principal Investigator
+    start: 2027
+    end: 2028
+    amount: 149,686
+    status: pending
+  - title: FMA Project Scoping for Repetitive Loss Properties in Scott County, Iowa
+    funder: FEMA
+    role: Principal Investigator
+    start: 2026
+    end: 2029
+    amount: 1,200,000
+    status: pending
+  - title: Early-Career Research Fellowship
+    funder: National Academies of Sciences, Engineering, And Medicine
+    role: Principal Investigator
+    start: 2026
+    end: 2028
+    amount: 76,000
+    status: unfunded
+  - title: "NSF TTP-T: Flood-Risk BRIDGE (Broadening Research Innovation for Decision Support, Governance, and Entrepreneurship)"
+    funder: NSF
+    role: Principal Investigator
+    start: 2026
+    end: 2029
+    amount: 1,200,000
+    status: unfunded
+  - title: Grid Reliability Under Interacting Data Center and Compound Meteorological Pressures (GRID COMP)
+    funder: US Department of Energy
+    role: Principal Investigator
+    start: 2026
+    end: 2030
+    amount: 999,532
+    status: unfunded
+  - title: "Polycentric Governance in the AI Era: Aligning Data Center Siting Incentives and Responsibilities"
+    funder: Office of Undergraduate Research
+    award: ICRU
+    role: Principal Investigator
+    student: A. Strahorn
+    internal: true
+    start: 2026
+    end: 2027
+    amount: 2,500
+    status: funded
+    hide_from: latex

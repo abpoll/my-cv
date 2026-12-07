@@ -2,88 +2,129 @@
   org: "Cooperative Institute for Research to Operations in Hydrology"
   start: 2026
   end: 2027
+  scope: profession
+  category: "Conference and Session Organization"
+- title: "Search Committee: Human Dimensions of Climate Change"
+  org: "School of Earth, Environment, and Sustainability, University of Iowa"
+  scope: "department"
+  role: "Member"
+  start: 2026
+  end: 2026
 - title: "Volunteer Judge at 2026 Fall Undergraduate Research Festival"
   org: "University of Iowa"
   start: 2026
   end: 2026
+  scope: community
 - title: "Invited Participant at Exploring the Role of Climate Risk Information for Climate Adaptation Workshop"
   org: "Environmental Defense Fund"
   start: 2026
   end: 2026
+  scope: policy
 - title: "Designed and Ran Decision Making Under Deep Uncertainty Activities"
   org: "School of Earth, Environment, and Sustainability Earth Day 2026 (K-12 Audience)"
   start: 2026
   end: 2026
+  scope: community
 - title: "Ad Hoc Reviewer: Human-Environment and Geographical Sciences Program"
   org: "National Science Foundation"
   start: 2026
   end: 2026
+  scope: profession
+  category: "Grant and Proposal Review"
 - title: "Program Committee: Annual Conference of the Society for Decision Making Under Deep Uncertainty"
   org: "Society for Decision Making Under Deep Uncertainty"
   start: 2026
   end: 2026
+  scope: profession
+  category: "Conference and Session Organization"
 - title: "Session Co-convener: Advances in Urban Flood Risk Assessment and Adaptation"
   org: 2025 American Geophysical Union Fall Meeting (New Orleans, LA)
   start: 2025
   end: 2025
+  scope: profession
+  category: "Conference and Session Organization"
 - title: "Invited Subject Matter Expert at Pennsylvania Natural Hazards Legal and Planning Aspects Workshop"
   org: "Pennsylvania Emergency Management Agency"
   start: 2025
   end: 2025
+  scope: policy
 - title: "Invited Participant at Equity and Benefit Cost Analysis Workshop"
   org: "Environmental Defense Fund"
   start: 2023
   end: 2023
+  scope: policy
 - title: "Designed and Ran Decision Making Under Deep Uncertainty Activities"
   org: "Thayer School of Engineering Open House 2025 (K-12 Audience)"
   start: 2025
   end: 2025
+  scope: community
 - title: "Student and Postdoc Leadership Council Career Panel"
   org: "Megalopolitan Coastal Transformation Hub"
   start: 2025
   end: 2025
+  scope: profession
+  category: "Community of Practice Service"
 - title: "Session Co-convener: Advances in Quantifying and Attributing Climate Impacts and Damages to Inform Climate Risk Management and Litigation"
   org: 2024 American Geophysical Union Fall Meeting (Washington DC)
   start: 2024
   end: 2024
+  scope: profession
+  category: "Conference and Session Organization"
 - title: Technical Advisory Group Member
   org: Massachusetts Executive Office of Energy and Environmental Affairs Pluvial and Fluvial Flood Mapping
   start: 2024
   end: 2024
+  scope: policy
 - title: Member
   org: NSF Cross CoPe Student and Postdoc Planning Committee
   start: 2024
   end: 2025
+  scope: profession
+  category: "Community of Practice Service"
 - title: Invited Panelist
   org: Dartmouth Feldberg Library Open Data Panel
   start: 2024
   end: 2024
+  scope: university
 - title: Abstract Reviewer
   org: Northeastern Agricultural Resource Economics Association
   start: 2023
   end: 2024
+  scope: profession
+  category: "Conference and Session Organization"
 - title: Notetaker and Rapporteur
   org: Multisectoral Dynamics Workshop Equity Breakout Sessions
   start: 2023
   end: 2023
+  scope: profession
+  category: "Community of Practice Service"
 - title: Co-Chair, Student Postdoc Leadership Council
   org: Megalopolitan Coastal Transformation Hub
   start: 2022
   end: 2023
+  scope: profession
+  category: "Community of Practice Service"
 - title: Lead, Data Integration Working Group
   org: Megalopolitan Coastal Transformation Hub
   start: 2022
   end: 2023
+  scope: profession
+  category: "Community of Practice Service"
 - title: Founder, Irving Institute Research Labs Seminar Group
   org: Irving Institute for Energy \& Society
   start: 2022
   end: 2023
+  scope: university
 - title: Social and Behavioral Research - Basic
   org: CITI program
   start: 2022
   end: 2025
   details: Record \#48549028
+  scope: profession
+  hide_from: clas   # CITI training: left off the CLAS CV
 - title: Session Chair, Property Values (Flood Risk)
   org: Association of Environmental and Resource Economists 2020 Virtual Summer Conference
   start: 2020
   end: 2020
+  scope: profession
+  category: "Conference and Session Organization"
