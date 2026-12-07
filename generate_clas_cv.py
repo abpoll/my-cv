@@ -151,12 +151,12 @@ def format_author(name):
 
 
 # Bib fields that list people Adam advised, and how each is underlined:
-# undergraduate = solid, graduate student = dotted, postdoc = dashed.
+# graduate student = solid, postdoc = dashed, undergraduate = dotted.
 # Values are "Last, First" (or just "Last"), several joined by " and ".
 ADVISEE_FIELDS = OrderedDict([
-    ("advisedundergrad", ("undergraduate", "single")),
-    ("advisedgrad", ("graduate student", "dotted")),
+    ("advisedgrad", ("graduate student", "single")),
     ("advisedpostdoc", ("postdoc", "dash")),
+    ("advisedundergrad", ("undergraduate", "dotted")),
 ])
 STYLE_NAMES = {"single": "Solid", "dotted": "Dotted", "dash": "Dashed"}
 
@@ -587,41 +587,63 @@ def teaching_section(b, data):
     cover("Guest Teaching", len(guest))
     if guest:
         teaching_groups(b, "Guest Teaching", guest)
-    b.section2("Student Mentoring")
     mentoring_section(b, data)
     b.rule()
 
 
-MENTOR_TYPES = ["Postdoctoral", "Graduate", "Undergraduate", "Independent Study"]
+MENTOR_TYPES = ["Postdoctoral", "Graduate", "Undergraduate"]
+
+
+def mentoring_row(a):
+    end = clean(a.get("end", ""))
+    status = "In progress" if end.lower() == "present" else "Completed"
+    role = clean(a.get("role", ""))
+    if a.get("degree"):
+        role = f"{clean(a['degree'])} {role}".strip()
+    if "capstone" in role.lower() or clean(a.get("project", "")).lower() == "true":
+        who = clean(a["name"])
+    else:
+        who = last_first(a["name"])
+    field = clean(a.get("field", ""))
+    det = T(who, b=True) + T(f", {field}, {clean(a['university'])}; {role}; {status}")
+    if a.get("funding"):  # optional: funding source (fellowship, grant program, ...)
+        det += T(f"; Funding: {clean(a['funding'])}")
+    date = f"{mon_year(a['start'], a.get('start_month', ''))} - {mon_year(a['end'], a.get('end_month', ''))}"
+    return sort_key_recent(a), T(date), det
+
+
+def advising_kind(a):
+    """advising: students you advise; committee: graduate committee service; independent study."""
+    if clean(a.get("type", "")) == "Independent Study":
+        return "independent"
+    if clean(a.get("type", "")) == "Graduate" and "committee" in clean(a.get("role", "")).lower():
+        return "committee"
+    return "advising"
+
+
+def mentoring_rows(items):
+    rows = sorted((mentoring_row(a) for a in items), key=lambda r: r[0], reverse=True)
+    return [(d, x) for _, d, x in rows]
 
 
 def mentoring_section(b, data):
+    """Student Mentoring (advisees only), then Graduate Committees and Independent Study."""
     adv = data.yml("advising")["advising"]
-    cover("Student Mentoring", len(adv))
+    advisees = [a for a in adv if advising_kind(a) == "advising"]
+    cover("Student Mentoring (advisees)", len(advisees))
+    b.section2("Student Mentoring")
     for t in MENTOR_TYPES:
-        items = [a for a in adv if a["type"] == t]
-        if not items:
-            continue
-        items = sorted(items, key=sort_key_recent, reverse=True)
-        b.section3(t)
-        rows = []
-        for a in items:
-            end = clean(a.get("end", ""))
-            status = "In progress" if end.lower() == "present" else "Completed"
-            role = clean(a.get("role", ""))
-            if a.get("degree"):
-                role = f"{clean(a['degree'])} {role}".strip()
-            if "capstone" in role.lower() or clean(a.get("project", "")).lower() == "true":
-                who = clean(a["name"])
-            else:
-                who = last_first(a["name"])
-            field = clean(a.get("field", ""))
-            det = T(who, b=True) + T(f", {field}, {clean(a['university'])}; {role}; {status}")
-            if a.get("funding"):  # optional: funding source (ICRU fellowship, independent study, grant, ...)
-                det += T(f"; Funding: {clean(a['funding'])}")
-            date = f"{mon_year(a['start'], a.get('start_month', ''))} - {mon_year(a['end'], a.get('end_month', ''))}"
-            rows.append((T(date), det))
-        b.entries(rows)
+        items = [a for a in advisees if clean(a.get("type", "")) == t]
+        if items:
+            b.section3(t)
+            b.entries(mentoring_rows(items))
+    for kind, label in (("committee", "Graduate Committee Membership"),
+                        ("independent", "Independent Study Instruction")):
+        items = [a for a in adv if advising_kind(a) == kind]
+        cover(label, len(items))
+        if items:
+            b.section2(label)
+            b.entries(mentoring_rows(items))
 
 
 CONTRIB = {"lead": "*", "senior": "*", "secondary": "**", "equal": "***", "minor": "****"}
@@ -755,37 +777,61 @@ def money(s):
     return s if s.startswith("$") else f"${s}"
 
 
+def grant_status(g):
+    st = clean(g.get("status", "")).lower()
+    if st == "pending":
+        return "pending"
+    if st in ("unfunded", "not funded", "declined"):
+        return "unfunded"
+    return "funded"
+
+
+def grant_personnel(g):
+    """Names only people other than you as PI. Nothing when you are the PI."""
+    role = clean(g.get("role", ""))
+    short = "Co-PI" if "co-" in role.lower() else "PI"
+    pers = []
+    if g.get("PI") and clean(g["PI"]).split()[-1] != OWN_LAST:
+        pers = [f"PI: {clean(g['PI'])}", f"{short}: A. Pollack"]
+    if g.get("personnel"):  # optional: free text, e.g. "Co-PI: Jane Doe"
+        pers += [x.strip() for x in clean(g["personnel"]).split(";") if x.strip()]
+    return pers
+
+
 def grants_section(b, data):
     grants = data.yml("grants")["grants"]
     b.section2("Grants and Contracts")
-    groups = [("Funded - External", lambda g: clean(g.get("status", "")).lower() != "pending" and clean(g.get("internal", "")).lower() != "true"),
-              ("Funded - Internal", lambda g: clean(g.get("status", "")).lower() != "pending" and clean(g.get("internal", "")).lower() == "true"),
-              ("In Review / Pending - External", lambda g: clean(g.get("status", "")).lower() == "pending")]
+    internal = lambda g: clean(g.get("internal", "")).lower() == "true"
+    groups = [("Funded - External", lambda g: grant_status(g) == "funded" and not internal(g)),
+              ("Funded - Internal", lambda g: grant_status(g) == "funded" and internal(g)),
+              ("In Review / Pending", lambda g: grant_status(g) == "pending"),
+              ("Not Funded", lambda g: grant_status(g) == "unfunded")]
     for label, pred in groups:
         items = [g for g in grants if pred(g)]
         if not items:
             continue
         b.section3(label)
-        rows = [[[T("Years", b=True)], [T("Amount", b=True)], [T("Source / Award#", b=True)],
-                 [T("Personnel", b=True)], [T("Title", b=True)]]]
-        for g in sorted(items, key=lambda g: sort_key_recent(g), reverse=True):
-            years = years_range(g["start"], g["end"])
-            role = clean(g.get("role", ""))
-            short = "Co-PI" if "co-" in role.lower() else "PI"
-            pers = []
-            if g.get("PI"):
-                pers.append(f"PI: {clean(g['PI'])}")
-                pers.append(f"{short}: A. Pollack")
-            else:
-                pers.append("PI: A. Pollack")
+        items = sorted(items, key=lambda g: sort_key_recent(g), reverse=True)
+        people = [grant_personnel(g) for g in items]
+        show_people = any(people)  # drop the column when you are PI on every grant in the group
+        head = [[T("Years", b=True)], [T("Amount", b=True)], [T("Source / Award#", b=True)]]
+        if show_people:
+            head.append([T("Personnel", b=True)])
+        head.append([T("Title", b=True)])
+        rows = [head]
+        for g, pers in zip(items, people):
             award = clean(g.get("number", ""))  # optional: not every grant has one
             src = T(clean(g["funder"]) + (f" #{award}" if award else ""))
             amount = [T(money(g["amount"]))]
             if g.get("ui_amount"):
                 amount = [T(f"UI: {money(g['ui_amount'])}"), T(f"Total: {money(g['amount'])}")]
-            rows.append([[T(years)], amount, [src], [[Seg(p)] for p in pers], [T(clean(g["title"]))]])
-        b.table([1000, 1300, 2100, 2000, 3600], rows, indent=720, borders=True, header_row=True,
-                cell_style=None, size=20)
+            row = [[T(years_range(g["start"], g["end"]))], amount, [src]]
+            if show_people:
+                row.append([[Seg(p)] for p in pers])
+            row.append([T(clean(g["title"]))])
+            rows.append(row)
+        widths = [1000, 1300, 2100, 2000, 3600] if show_people else [1000, 1300, 2400, 5500]
+        b.table(widths, rows, indent=720, borders=True, header_row=True, cell_style=None, size=20)
     cover("Grants and Contracts", len(grants))
 
 
@@ -957,11 +1003,18 @@ def profession_block(b, data, label, items):
     for cat in order:
         b.section3(cat)
         if cat == "Manuscript Review":
-            reviews_rows(b, reviews)
+            pr = data.yml("peerreview", required=False)
+            reviews_rows(b, reviews, (pr or {}).get("peerreview"))
         if cat in cats:
             b.entries(service_rows(cats[cat]))
     cover("Service: Profession", len(items))
     cover("Service: Manuscript Review (reviews.yml)", len(reviews_list(reviews)))
+
+
+def parse_review(entry):
+    """'Earth's Future (2)' -> ("Earth's Future", 2); a plain name counts once."""
+    m = re.fullmatch(r"(.*?)\s*\((\d+)\)", clean(entry))
+    return (m.group(1), int(m.group(2))) if m else (clean(entry), 1)
 
 
 def reviews_list(reviews):
@@ -972,13 +1025,20 @@ def reviews_list(reviews):
     return out
 
 
-def reviews_rows(b, reviews):
+def reviews_rows(b, reviews, peerreview=None):
     rows = []
     for year in sorted((k for k in reviews if k.isdigit()), reverse=True):
-        c = Counter(clean(j) for j in reviews[year])
+        c = Counter()
+        for j in reviews[year]:
+            name, n = parse_review(j)
+            c[name] += n
         names = ", ".join(f"{j} ({n})" if n > 1 else j for j, n in sorted(c.items()))
         rows.append((T(f"{year} ({sum(c.values())})"), T(names + ".")))
     undated = reviews.get("undated") or []
+    reviewed = {parse_review(j)[0] for j in reviews_list(reviews)}
+    missing = sorted(j["journal"] for j in (peerreview or []) if clean(j["journal"]) not in reviewed)
+    if missing:
+        gap("peerreview.yml journals that are in no year of reviews.yml", ", ".join(missing))
     if undated:
         rows.append((TODO("years", "reviews.yml: years needed", f"{len(undated)} journals are still under `undated`"),
                      T(", ".join(sorted(clean(j) for j in undated)) + ".")))
