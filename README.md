@@ -87,6 +87,16 @@ cd docs
 latexmk -xelatex -interaction=nonstopmode Pollack-CV-2page.tex
 ```
 
+## Yearly CLAS CV (.docx)
+
+`generate_clas_cv.py` builds the CLAS Standard CV (`docs/Pollack-CLAS-CV.docx`) from the same YAML and BibTeX data, using `templates/CLAS-Standard-CV-template.docx` for styles and page setup:
+
+```bash
+pixi run build-clas
+```
+
+Anything the data still lacks prints in yellow as `[TODO: ...]` and is listed at the end of the run. Sections with no entries are omitted, and `build-docs/CLAS-SECTION-COVERAGE.md` records which were printed. The extra fields the CLAS CV reads (`contribution`, `scope`, `advised*` in the `.bib` files; `scope` and `category` in `service.yml`; `scope` and `type` in `talks.yml`; per-year `reviews.yml`; `memberships.yml`) are described in comments at the top of those files. The LaTeX CV ignores them. `build-docs/` is git-ignored working notes.
+
 ## Notes
 
 * There is no automated (GitHub Actions) build at the moment. The workflow inherited from the original template pointed at files that do not exist in this repo and was removed. The PDF is built locally and committed.

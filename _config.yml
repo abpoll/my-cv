@@ -7,6 +7,7 @@ person:
   department: School of Earth, Environment, and Sustainability
   department_link: https://sees.uiowa.edu/
   email: adam-pollack@uiowa.edu
+  # phone: "319-xxx-xxxx"   # optional; printed in the CLAS CV header when set
   web: https://abpoll.github.io/
   github: abpoll
   googlescholar: mnigw6AAAAAJ
@@ -50,7 +51,3 @@ sections:
     file: grants.yml
   - title: Media Coverage
     file: media.yml
-
-# Settings used only by generate_clas_cv.py (the CLAS Standard CV .docx)
-clas:
-  report_start: "January 1, 2016"   # [confirm] start of the "Report includes ..." window; CLAS CVs list the full record

@@ -1,8 +1,0 @@
-# Professional development activities (workshops attended, training, institutes).
-# Used by generate_clas_cv.py (not by the LaTeX CV). CITI training is currently in
-# service.yml and is moved here automatically by the script.
-#
-# - title: Teaching workshop on inclusive classrooms
-#   org: University of Iowa Center for Teaching
-#   start: 2026
-#   end: 2026

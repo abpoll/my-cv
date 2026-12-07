@@ -32,6 +32,12 @@ OWN_LAST = "Pollack"
 OWN_IN_TEXT = "Pollack, A."
 
 GAPS = OrderedDict()  # gap category -> list of details
+COVERAGE = OrderedDict()  # CLAS template section -> number of entries printed
+
+
+def cover(section, n):
+    """Record how many entries a CLAS section received (0 = section omitted)."""
+    COVERAGE[section] = COVERAGE.get(section, 0) + n
 
 
 def gap(category, detail=""):
@@ -85,6 +91,15 @@ def bfield(entry, key):
     return clean(f.value) if f is not None else ""
 
 
+def byear(entry):
+    """Year from `year`, falling back to `date` (biblatex style, e.g. 2026-01-20)."""
+    return bfield(entry, "year") or bfield(entry, "date")[:4]
+
+
+def bjournal(entry):
+    return bfield(entry, "journal") or bfield(entry, "journaltitle")
+
+
 def year_of(value):
     m = re.search(r"\d{4}", str(value))
     return int(m.group(0)) if m else 0
@@ -135,13 +150,54 @@ def format_author(name):
     return last, initials(first)
 
 
-def author_segments(raw):
+# Bib fields that list people Adam advised, and how each is underlined.
+# Values are "Last, First" (or just "Last"), several joined by " and ".
+# Give a field a different style (for example "dotted") to tell groups apart;
+# the legend is built from the styles in use.
+ADVISEE_FIELDS = OrderedDict([
+    ("advisedgrad", ("graduate student", "single")),
+    ("advisedpostdoc", ("postdoc", "single")),
+    ("advisedundergrad", ("undergraduate", "single")),
+])
+
+
+def advisee_lookup(entry):
+    """[(surname lower, first initial or '', underline style)] for one bib entry."""
+    out = []
+    for field, (_, style) in ADVISEE_FIELDS.items():
+        for name in split_authors(bfield(entry, field)):
+            last, ini = format_author(name)
+            out.append((last.lower(), ini[:1].upper(), style))
+    return out
+
+
+def advisee_style(last, ini, advisees):
+    for a_last, a_ini, style in advisees or []:
+        if a_last == last.lower() and (not a_ini or not ini or a_ini == ini[:1].upper()):
+            return style
+    return None
+
+
+def advisee_legend():
+    by_style = OrderedDict()
+    for _, (label, style) in ADVISEE_FIELDS.items():
+        by_style.setdefault(style, []).append(label)
+    parts = []
+    for style, labels in by_style.items():
+        prefix = "Underline" if style == "single" else f"{style.capitalize()} underline"
+        who = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + ", or " + labels[-1]
+        parts.append(f"{prefix} = {who} advised by A. Pollack")
+    return ";  ".join(parts)
+
+
+def author_segments(raw, advisees=None):
     segs = []
     names = split_authors(raw)
     for i, n in enumerate(names):
         last, ini = format_author(n)
         text = f"{last}, {ini}" if ini else last
-        segs += T(text, b=(last == OWN_LAST))
+        style = advisee_style(last, ini, advisees)
+        segs += T(text, b=(last == OWN_LAST), u=style or False)
         if i < len(names) - 1:
             segs += T(", ")
     return segs
@@ -200,7 +256,7 @@ class Builder:
         if s.hl:
             rpr += f'<w:highlight w:val="{s.hl}"/>'
         if s.u:
-            rpr += '<w:u w:val="single"/>'
+            rpr += f'<w:u w:val="{s.u if isinstance(s.u, str) else "single"}"/>'
         rpr = f"<w:rPr>{rpr}</w:rPr>" if rpr else ""
         run = f'<w:r>{rpr}<w:t xml:space="preserve">{escape(s.text)}</w:t></w:r>'
         if s.link:
@@ -341,6 +397,12 @@ class Builder:
             trows.append([[T(f"{n}.")], [segs]])
         self.table([641, 9644], trows, indent=727, cell_style=None, size=None)
 
+    def plain(self, rows):
+        """Publication-style list without numbers: one entry per row."""
+        if not rows:
+            return
+        self.table([10285], [[[segs]] for segs in rows], indent=727, cell_style=None, size=None)
+
 
 # -------------------------------------------------------------------- sections
 
@@ -366,6 +428,23 @@ def years_range(start, end):
     return f"{s} - {e}"
 
 
+def year_ranges(years):
+    """[2019, 2020, 2021, 2023] -> '2019-2021, 2023'"""
+    years = sorted(set(years))
+    runs, start = [], None
+    for y in years:
+        if start is None:
+            start = prev = y
+        elif y == prev + 1:
+            prev = y
+        else:
+            runs.append((start, prev))
+            start = prev = y
+    if start is not None:
+        runs.append((start, prev))
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
 def sort_key_recent(entry, start="start", end="end"):
     e = str(entry.get(end, ""))
     e_year = 9999 if e.lower() == "present" else year_of(e)
@@ -374,23 +453,17 @@ def sort_key_recent(entry, start="start", end="end"):
 
 def header_block(b, data):
     p = data.person
-    clas = data.config.get("clas", {}) or {}
     today = datetime.date.today()
     run_date = f"{today.strftime('%B')} {today.day}, {today.year}"
     b.add(b.para_xml(T(f"{p['first_name']} {p['last_name']}"), style="Subtitle"))
     b.add(b.para_xml(T(p["department"], b=True), style="Dates", para_bold=True))
-    start = clas.get("report_start") or ""
-    if not start:
-        start_segs = TODO("report start date", "config: clas.report_start")
-    else:
-        start_segs = T(start)
-    b.add(b.para_xml(T("Report includes ") + start_segs + T(f" to {run_date}"), style="Dates"))
     b.add(b.para_xml(T(f"Curriculum Vitae as of {run_date}"), style="Dates"))
     addr = ", ".join(x for x in [p["address"].get("line1", ""), p["university"], p["address"].get("postcode", "")] if x)
-    left = [[(("right", T("Campus Address:", b=True)))], [("right", T("E-mail:", b=True))],
-            [("right", T("Web:", b=True))]]
-    right = [[T(addr)], [LINK("mailto:" + p["email"], p["email"])], [LINK(p["web"], p["web"])]]
-    rows = [[[left[i][0]], [right[i][0]]] for i in range(3)]
+    contact = [("Campus Address:", T(addr))]
+    if p.get("phone"):
+        contact.append(("Phone:", T(clean(p["phone"]))))
+    contact += [("E-mail:", LINK("mailto:" + p["email"], p["email"])), ("Web:", LINK(p["web"], p["web"]))]
+    rows = [[[("right", T(label, b=True))], [value]] for label, value in contact]
     b.table([2000, 8200], rows, indent=0, cell_style=None, size=22)
     b.rule()
 
@@ -419,20 +492,34 @@ def education_section(b, data):
     b.section2("Professional and Academic Positions")
     b.entries([(d, x) for _, d, x in prow])
 
-    # Honors
-    awards = data.yml("awards")["awards"]
-    awards = sorted(awards, key=lambda a: -year_of(a["year"]))
-    b.section2("Honors and Awards")
-    b.entries([(T(a["year"]), T(clean(a["title"]), b=True) + T(f", {clean(a['org'])}")) for a in awards])
+    cover("Higher Education", len(rows))
+    cover("Professional and Academic Positions", len(prow))
 
-    # Memberships
+    # Honors: awards with the same title and organization are merged into one
+    # row with a year range; an optional `award` string prints in parentheses.
+    awards = data.yml("awards")["awards"]
+    merged = OrderedDict()
+    for a in awards:
+        merged.setdefault((clean(a["title"]), clean(a["org"]), clean(a.get("award", ""))), []).append(a)
+    arows = []
+    for (title, org, award), items in merged.items():
+        years = sorted({year_of(a["year"]) for a in items})
+        detail = T(title, b=True)
+        if award:
+            detail += T(" " + (award if award.startswith("(") else f"({award})"))
+        arows.append((years[-1], T(year_ranges(years)), detail + T(f", {org}")))
+    arows.sort(key=lambda r: -r[0])
+    b.section2("Honors and Awards")
+    b.entries([(d, x) for _, d, x in arows])
+    cover("Honors and Awards", len(arows))
+
+    # Memberships (omitted until data/memberships.yml has entries)
     mem = data.yml("memberships", required=False)
-    b.section2("Memberships")
     if mem:
         mem = sorted(mem, key=lambda m: -year_of(m.get("start", "")))
+        b.section2("Memberships")
         b.entries([(T(years_range(m.get("start", ""), m.get("end", "present"))), T(clean(m["name"]))) for m in mem])
-    else:
-        b.note(TODO("add entries to data/memberships.yml (name, start, end)", "data/memberships.yml has no entries"))
+    cover("Memberships", len(mem or []))
     b.rule()
 
 
@@ -468,10 +555,7 @@ def teaching_table(b, courses, require_enrollment):
             title_segs += T(f", {role}")
         elif role:
             title_segs += T(f", {role}")
-        code = clean(course)
-        if require_enrollment and " " in code:
-            code = code.replace(" ", ":", 1)
-        rows.append([terms, [T(code)], [title_segs], enr])
+        rows.append([terms, [T(clean(course))], [title_segs], enr])  # course code as recorded
     b.table([1728, 1500, 4800, 1530], rows, indent=720, borders=True, header_row=True,
             cell_style=None, size=None)
 
@@ -482,7 +566,9 @@ def teaching_section(b, data):
     b.section2("Courses Taught at the University of Iowa")
     iowa = [c for c in classes if c["university"] == "University of Iowa"]
     teaching_table(b, iowa, True)
+    cover("Courses Taught at the University of Iowa", len(iowa))
     others = [c for c in classes if c["university"] != "University of Iowa"]
+    cover("Additional Courses Taught", len(others))
     if others:
         b.label("Additional Courses Taught")
         by_univ = OrderedDict()
@@ -501,7 +587,7 @@ MENTOR_TYPES = ["Postdoctoral", "Graduate", "Undergraduate", "Independent Study"
 
 def mentoring_section(b, data):
     adv = data.yml("advising")["advising"]
-    no_months = []
+    cover("Student Mentoring", len(adv))
     for t in MENTOR_TYPES:
         items = [a for a in adv if a["type"] == t]
         if not items:
@@ -521,19 +607,18 @@ def mentoring_section(b, data):
                 who = last_first(a["name"])
             field = clean(a.get("field", ""))
             det = T(who, b=True) + T(f", {field}, {clean(a['university'])}; {role}; {status}")
-            if not a.get("start_month"):
-                no_months.append(clean(a["name"]))
+            if a.get("funding"):  # optional: funding source (ICRU fellowship, independent study, grant, ...)
+                det += T(f"; Funding: {clean(a['funding'])}")
             date = f"{mon_year(a['start'], a.get('start_month', ''))} - {mon_year(a['end'], a.get('end_month', ''))}"
             rows.append((T(date), det))
         b.entries(rows)
-    for name in no_months:
-        gap("advising.yml: `start_month` / `end_month` missing (CLAS rows use Mon YYYY)", name)
 
 
 CONTRIB = {"lead": "*", "senior": "*", "secondary": "**", "equal": "***", "minor": "****"}
 
 
 def marker(entry):
+    """Contribution marker (first on the line). `lead` means you led the work."""
     c = bfield(entry, "contribution").lower()
     if c in CONTRIB:
         return T(CONTRIB[c] + " ")
@@ -558,9 +643,9 @@ def end_sentence(text):
 
 
 def journal_entry(entry):
-    segs = marker(entry) + author_segments(bfield(entry, "author"))
-    segs += T(f" ({bfield(entry, 'year')}). " + end_sentence(bfield(entry, "title")) + " ")
-    journal = bfield(entry, "journal")
+    segs = marker(entry) + author_segments(bfield(entry, "author"), advisee_lookup(entry))
+    segs += T(f" ({byear(entry)}). " + end_sentence(bfield(entry, "title")) + " ")
+    journal = bjournal(entry)
     vol, num, pages = bfield(entry, "volume"), bfield(entry, "number"), bfield(entry, "pages")
     if vol in ("0", ""):
         vol = num = ""
@@ -576,15 +661,23 @@ def journal_entry(entry):
     return segs + link_segs(entry)
 
 
-def simple_entry(entry):
-    segs = marker(entry) + author_segments(bfield(entry, "author"))
-    segs += T(f" ({bfield(entry, 'year')}). " + end_sentence(bfield(entry, "title")))
+def simple_entry(entry, with_marker=True):
+    """Preprints and manuscripts get a contribution marker; reports and comments do not."""
+    segs = marker(entry) if with_marker else []
+    segs += author_segments(bfield(entry, "author"), advisee_lookup(entry))
+    segs += T(f" ({byear(entry)}). " + end_sentence(bfield(entry, "title")))
     return segs + link_segs(entry)
 
 
 def by_recent(entries):
-    return sorted(entries, key=lambda e: (year_of(bfield(e, "year")), month_num(bfield(e, "month"))),
+    return sorted(entries, key=lambda e: (year_of(byear(e)), month_num(bfield(e, "month"))),
                   reverse=True)
+
+
+def software_data_row(entry):
+    """Code/data archive for an article, taken from its bib `repo` field."""
+    segs = T("Code and data archive for: ") + T(end_sentence(bfield(entry, "title")), i=True)
+    return T(byear(entry)), segs + T(" ") + LINK(bfield(entry, "repo"))
 
 
 def publications_section(b, data):
@@ -593,18 +686,29 @@ def publications_section(b, data):
     b.section2("Publications")
     b.note(T("CLAS * System:  * = Senior Author, Major Contribution,  ** = Secondary Contribution,  "
              "*** = Equal Contribution,  **** = Minor Contribution"))
+    uses_advisees = any(advisee_lookup(e) for e in papers)
+    if uses_advisees:
+        b.note(T(advisee_legend()))
     arts = by_recent([e for e in papers if e.entry_type == "article"])
     b.section3("Refereed Articles")
-    b.numbered([journal_entry(e) for e in arts])
+    b.plain([journal_entry(e) for e in arts])
+    cover("Publications: Refereed Articles", len(arts))
     reports = by_recent([e for e in papers if e.entry_type in ("techreport", "misc")])
     if reports:
         b.section3("Technical Reports and Public Comments")
-        b.numbered([simple_entry(e) for e in reports])
+        b.plain([simple_entry(e, with_marker=False) for e in reports])
+    cover("Publications: Technical Reports and Public Comments", len(reports))
     unpub = by_recent([e for e in papers if e.entry_type == "unpublished"])
     b.section2("Publications In Progress")
-    b.section3("Under review")
-    b.numbered([simple_entry(e) for e in unpub])
-    gap("bib: student/postdoc author marker", "template convention: underline student/postdoc coauthors")
+    b.section3("Preprints and Manuscripts Under Review")
+    b.plain([simple_entry(e) for e in unpub])
+    cover("Publications In Progress", len(unpub))
+    # Software and data: every article or preprint with a `repo` field (code or data archive)
+    repos = by_recent([e for e in papers if bfield(e, "repo")])
+    if repos:
+        b.section2("Software and Data")
+        b.entries([software_data_row(e) for e in repos])
+    cover("Software and Data (from `repo` fields)", len(repos))
 
 
 def money(s):
@@ -635,22 +739,15 @@ def grants_section(b, data):
                 pers.append(f"{short}: A. Pollack")
             else:
                 pers.append("PI: A. Pollack")
-            award = clean(g.get("number", ""))
-            pending = clean(g.get("status", "")).lower() == "pending"
-            if award:
-                src = T(clean(g["funder"]) + f" #{award}")
-            elif pending:
-                src = T(clean(g["funder"]))
-            else:
-                src = T(clean(g["funder"]) + " ") + TODO("award #", "grants.yml: `number` missing", clean(g["title"])[:50])
+            award = clean(g.get("number", ""))  # optional: not every grant has one
+            src = T(clean(g["funder"]) + (f" #{award}" if award else ""))
             amount = [T(money(g["amount"]))]
             if g.get("ui_amount"):
                 amount = [T(f"UI: {money(g['ui_amount'])}"), T(f"Total: {money(g['amount'])}")]
             rows.append([[T(years)], amount, [src], [[Seg(p)] for p in pers], [T(clean(g["title"]))]])
         b.table([1000, 1300, 2100, 2000, 3600], rows, indent=720, borders=True, header_row=True,
                 cell_style=None, size=20)
-    if not any(clean(g.get("ui_amount", "")) for g in grants):
-        gap("grants.yml: `ui_amount` (University of Iowa share)", "CLAS lists the UI share; `amount` is shown as the total")
+    cover("Grants and Contracts", len(grants))
 
 
 TALK_KEY = lambda t: (year_of(t.get("year", "")), month_num(t.get("month", "")))
@@ -680,7 +777,7 @@ def presentations_section(b, data):
         return (T(t["year"]), T(OWN_IN_TEXT + " ", b=True) + title + T("." + rest))
 
     def conf_row(e):
-        segs = author_segments(bfield(e, "author"))
+        segs = author_segments(bfield(e, "author"), advisee_lookup(e))
         segs += T(" " if segs and segs[-1].text.endswith(".") else ". ")
         segs += T(end_sentence(bfield(e, "title")))
         loc = bfield(e, "location")
@@ -710,6 +807,10 @@ def presentations_section(b, data):
             missing.append(f"conference: {e.key}")
         groups.setdefault(label, []).append(((year_of(bfield(e, 'year')), month_num(bfield(e, 'month'))), conf_row(e)))
 
+    cover("Invited Lectures", len(talks))
+    cover("Conference Presentations", sum(len(v) for k, v in groups.items()) - len(talks))
+    if any(advisee_lookup(e) for e in conf):
+        b.note(T(advisee_legend()))
     if missing:
         gap("scope missing (add `scope:` to talks.yml entries and conferences.bib entries to group as 'International - Oral', etc.)",
             f"{len(missing)} entries")
@@ -723,21 +824,22 @@ def presentations_section(b, data):
 
 DEPT = "School of Earth, Environment, and Sustainability, University of Iowa"
 
+# Service scopes in print order. The key is what `scope:` holds in service.yml;
+# "policy" is a custom scope beyond the template's five.
+SCOPE_LABELS = OrderedDict([
+    ("profession", "Profession"),
+    ("policy", "Policy and Practice Engagement"),
+    ("department", "Department"),
+    ("college", "College"),
+    ("university", "University"),
+    ("community", "Community"),
+])
+SCOPE_ALIASES = {"policy and practice engagement": "policy", "policy and practice": "policy"}
 
-def guess_scope(e):
-    s = clean(e.get("scope", "")).lower()
-    if s:
-        return s, False
-    text = (clean(e.get("title", "")) + " " + clean(e.get("org", ""))).lower()
-    if "citi program" in text:
-        return "development", True
-    if any(k in text for k in ("k-12", "undergraduate research festival", "open house")):
-        return "community", True
-    if "search committee" in text:
-        return "department", True
-    if any(k in text for k in ("dartmouth", "irving institute", "thayer")):
-        return "university", True
-    return "profession", True
+# Subheadings under Profession, in print order (set `category:` on a service entry).
+# "Manuscript Review" is built from data/reviews.yml, not service.yml.
+PROFESSION_ORDER = ["Grant and Proposal Review", "Manuscript Review",
+                    "Conference and Session Organization", "Research Network Service"]
 
 
 def service_row(e):
@@ -747,7 +849,6 @@ def service_row(e):
     scope = clean(e.get("scope", "")).lower()
     if not org and scope == "department":
         org = DEPT
-        gap("service.yml: `org` missing", title)
     segs = T(f"{role}, ", b=True) + T(title) if role else T(title, b=True)
     if org:
         segs += T(f", {org}")
@@ -755,48 +856,36 @@ def service_row(e):
     return sort_key_recent(e), T(date), segs + T(".")
 
 
+def service_rows(items):
+    rows = sorted((service_row(e) for e in items), key=lambda r: r[0], reverse=True)
+    return [(d, x) for _, d, x in rows]
+
+
 def service_section(b, data):
     entries = data.yml("service")
     entries = [e for e in entries if "clas" not in clean(e.get("hide_from", "")).lower()]
     b.heading("Service")
-    buckets = OrderedDict((k, []) for k in ["profession", "department", "college", "university", "community", "development"])
-    guessed = []
+    buckets = OrderedDict((k, []) for k in SCOPE_LABELS)
     for e in entries:
-        scope, was_guess = guess_scope(e)
-        if was_guess:
-            guessed.append(clean(e["title"])[:60])
+        scope = clean(e.get("scope", "")).lower()
+        scope = SCOPE_ALIASES.get(scope, scope)
+        if not scope:
+            gap("service.yml: `scope` missing (profession, policy, department, college, university, community)",
+                clean(e["title"])[:60])
+            scope = "profession"
         e = dict(e, scope=scope)
         buckets.setdefault(scope, []).append(e)
-    for title in guessed:
-        gap("service.yml: `scope` assigned by script heuristic (add `scope:` to each entry)", title)
 
-    titles = {"profession": "Profession", "department": "Department", "college": "College",
-              "university": "University", "community": "Community"}
-    for scope, label in titles.items():
-        items = buckets.get(scope, [])
+    for scope, items in buckets.items():
+        label = SCOPE_LABELS.get(scope, scope.title())
         if scope == "profession":
-            b.section2(label)
-            cats = OrderedDict()
-            for e in sorted(items, key=sort_key_recent, reverse=True):
-                cats.setdefault(clean(e.get("category", "")), []).append(e)
-            if any(cats):  # at least one entry has a category: use subheadings
-                for cat, es in sorted(cats.items(), key=lambda kv: (kv[0] == "", kv[0])):
-                    b.section3(cat or "Other Professional Service")
-                    rows = sorted((service_row(e) for e in es), key=lambda r: r[0], reverse=True)
-                    b.entries([(d, x) for _, d, x in rows])
-            elif items:
-                gap("service.yml: `category` (optional subheadings under Profession: grant panels, journal editor, session organization, ...)", "")
-                rows = sorted((service_row(e) for e in items), key=lambda r: r[0], reverse=True)
-                b.entries([(d, x) for _, d, x in rows])
-            reviews_block(b, data)
+            profession_block(b, data, label, items)
             continue
         if not items:
             continue
         b.section2(label)
-        rows = sorted((service_row(e) for e in items), key=lambda r: r[0], reverse=True)
-        b.entries([(d, x) for _, d, x in rows])
-    if not buckets.get("college") and not buckets.get("university"):
-        pass
+        b.entries(service_rows(items))
+        cover(f"Service: {label}", len(items))
 
     # Media
     media = data.yml("media")["media"]
@@ -806,42 +895,83 @@ def service_section(b, data):
         title = clean(m["title"])
         t_segs = [Seg(title, link=m["url"], color="0000FF", u=True)] if m.get("url") else T(title)
         pub = clean(m.get("publication", ""))
-        rows.append((T(str(m["date"])[:4]), T(pub, b=True) + T(": ") + t_segs + T(".")))
+        segs = T(pub, b=True) + T(": ") + t_segs + T(".")
+        if m.get("annotation"):  # optional: what the coverage was (interview, research covered, ...)
+            segs += T(" " + end_sentence(clean(m["annotation"])))
+        rows.append((T(str(m["date"])[:4]), segs))
+    b.entries(rows)
+    cover("Media Contributions", len(rows))
+
+
+def profession_block(b, data, label, items):
+    cats = OrderedDict()
+    for e in items:
+        cats.setdefault(clean(e.get("category", "")) or "Other Professional Service", []).append(e)
+    reviews = data.yml("reviews", required=False)
+    has_reviews = bool(reviews and (reviews.get("undated") or any(k.isdigit() for k in reviews)))
+    order = [c for c in PROFESSION_ORDER if c in cats or (c == "Manuscript Review" and has_reviews)]
+    order += [c for c in cats if c not in order and c != "Other Professional Service"]
+    if "Other Professional Service" in cats:
+        order.append("Other Professional Service")
+    b.section2(label)
+    for cat in order:
+        b.section3(cat)
+        if cat == "Manuscript Review":
+            reviews_rows(b, reviews)
+        if cat in cats:
+            b.entries(service_rows(cats[cat]))
+    cover("Service: Profession", len(items))
+    cover("Service: Manuscript Review (reviews.yml)", len(reviews_list(reviews)))
+
+
+def reviews_list(reviews):
+    out = []
+    for k, v in (reviews or {}).items():
+        if k.isdigit() or k == "undated":
+            out += v or []
+    return out
+
+
+def reviews_rows(b, reviews):
+    rows = []
+    for year in sorted((k for k in reviews if k.isdigit()), reverse=True):
+        c = Counter(clean(j) for j in reviews[year])
+        names = ", ".join(f"{j} ({n})" if n > 1 else j for j, n in sorted(c.items()))
+        rows.append((T(f"{year} ({sum(c.values())})"), T(names + ".")))
+    undated = reviews.get("undated") or []
+    if undated:
+        rows.append((TODO("years", "reviews.yml: years needed", f"{len(undated)} journals are still under `undated`"),
+                     T(", ".join(sorted(clean(j) for j in undated)) + ".")))
     b.entries(rows)
 
-    # Professional development
-    b.section2("Professional Development Activities")
-    dev = buckets.get("development", [])
-    dev_file = data.yml("development", required=False) or []
-    rows = [service_row(e) for e in dev]
-    for d in dev_file:
-        rows.append((sort_key_recent(d), T(years_range(d.get("start", ""), d.get("end", ""))),
-                     T(clean(d["title"]), b=True) + T(f", {clean(d.get('org', ''))}.")))
-    rows.sort(key=lambda r: r[0], reverse=True)
-    for e in dev:
-        if e.get("details"):
-            pass
-    b.entries([(d, x) for _, d, x in rows])
+
+COVERAGE_FILE = os.path.join("build-docs", "CLAS-SECTION-COVERAGE.md")
+
+# CLAS template sections that this repo has no data source for (see build-docs/CLAS-CV-PLAN.md)
+NOT_TRACKED = [
+    "Post Graduate Education (the postdoc is listed under Professional and Academic Positions)",
+    "Licensures and Certifications",
+    "Innovations in Teaching",
+    "Professional Mentoring",
+    "Professional Development Activities (dropped for now)",
+    "Other publication categories (books, chapters, abstracts, ...)",
+]
 
 
-def reviews_block(b, data):
-    reviews = data.yml("reviews", required=False)
-    b.section3("Manuscript Reviews")
-    if reviews:
-        rows = []
-        for year in sorted((k for k in reviews if k.isdigit()), reverse=True):
-            c = Counter(clean(j) for j in reviews[year])
-            names = ", ".join(f"{j} ({n})" if n > 1 else j for j, n in sorted(c.items()))
-            rows.append((T(f"{year} ({sum(c.values())})"), T(names + ".")))
-        undated = reviews.get("undated") or []
-        if undated:
-            rows.append((T("Earlier"), T(", ".join(sorted(clean(j) for j in undated)) + ".")))
-            gap("reviews.yml: years needed", f"{len(undated)} journals are still under `undated`")
-        b.entries(rows)
-    else:
-        pr = data.yml("peerreview")["peerreview"]
-        names = sorted(clean(p["journal"]) for p in pr)
-        b.entries([(TODO("years", "data/reviews.yml missing (per-year manuscript reviews)"), T(", ".join(names) + "."))])
+def write_coverage():
+    """Running record of which CLAS sections were printed and which were empty (omitted)."""
+    os.makedirs(os.path.dirname(COVERAGE_FILE), exist_ok=True)
+    lines = ["# CLAS section coverage", "",
+             f"Written by `generate_clas_cv.py` on {datetime.date.today().isoformat()}. "
+             "Sections with no entries are omitted from the CV.", "",
+             "| Section | Entries | In the CV |", "|---|---|---|"]
+    for section, n in COVERAGE.items():
+        lines.append(f"| {section} | {n} | {'yes' if n else 'omitted (no entries)'} |")
+    lines += ["", "## CLAS template sections with no data source in this repo", ""]
+    lines += [f"* {x}" for x in NOT_TRACKED]
+    with open(COVERAGE_FILE, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"Wrote {COVERAGE_FILE}")
 
 
 def set_header(doc, data):
@@ -868,6 +998,7 @@ def main():
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
     b.doc.save(OUTPUT)
     print(f"Wrote {OUTPUT}")
+    write_coverage()
     if GAPS:
         print("\nData still needed (shown as yellow [TODO] in the document where applicable):")
         for cat, details in GAPS.items():
