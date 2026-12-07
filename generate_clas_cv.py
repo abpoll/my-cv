@@ -400,6 +400,15 @@ class Builder:
         details = 10800 - indent - date_width
         self.table([date_width, details], trows, indent=indent, cell_style="section2", size=22, space_after=60)
 
+    def numbered(self, rows):
+        """Publication-style table: number | entry. Numbers run from the oldest (1) to the
+        newest (highest) but are printed newest first, so adding a paper never renumbers."""
+        if not rows:
+            return
+        n = len(rows)
+        trows = [[[T(f"{n - i}.")], [segs]] for i, segs in enumerate(rows)]
+        self.table([641, 9644], trows, indent=727, cell_style=None, size=None, space_after=80)
+
     def plain(self, rows):
         """Publication-style list without numbers: one entry per row."""
         if not rows:
@@ -554,14 +563,7 @@ def teaching_table(b, courses, require_enrollment):
                                            f"{title} {c['semester']} {c['year']}")))
             else:
                 enr.append(("center", []))
-        role = clean(items[0].get("role", ""))
-        title_segs = T(clean(title))
-        if role and not require_enrollment:
-            title_segs += T(f", {role}")
-        elif role and role.lower() not in ("primary instructor",):
-            title_segs += T(f", {role}")
-        elif role:
-            title_segs += T(f", {role}")
+        title_segs = T(clean(title))  # role is not printed in this CV
         row = [terms, [T(clean(course))], [title_segs]]  # course code as recorded
         if show_enr:
             row.append(enr)
@@ -622,14 +624,16 @@ MENTOR_TYPES = ["Postdoctoral", "Graduate", "Undergraduate"]
 def mentoring_row(a):
     """(sort key, years, [name line, role line]); the institution is the grouping line above."""
     role = clean(a.get("role", ""))
-    if a.get("degree"):
+    if advising_kind(a) == "committee":
+        role = clean(a.get("degree", ""))  # committee service: just the degree (Ph.D.), no "Member"
+    elif a.get("degree"):
         role = f"{clean(a['degree'])} {role}".strip()
     if "capstone" in role.lower() or clean(a.get("project", "")).lower() == "true":
         who = clean(a["name"])
     else:
         who = last_first(a["name"])
     field = clean(a.get("field", ""))
-    lines = [T(who, b=True) + (T(f", {field}") if field else [])]
+    lines = [T(who) + (T(f", {field}") if field else [])]
     if role:
         lines.append(T(role))
     date = f"{mon_year(a['start'], a.get('start_month', ''))} - {mon_year(a['end'], a.get('end_month', ''))}"
@@ -722,7 +726,7 @@ def journal_entry(entry):
 
 
 def simple_entry(entry, with_marker=True):
-    """Preprints and manuscripts get a contribution marker; reports and comments do not."""
+    """Preprints, manuscripts, reports, and comments all carry a contribution marker."""
     segs = marker(entry) if with_marker else []
     segs += author_segments(bfield(entry, "author"), advisee_lookup(entry))
     segs += T(f" ({byear(entry)}). " + end_sentence(bfield(entry, "title")))
@@ -735,16 +739,23 @@ def by_recent(entries):
 
 
 def software_data_row(entry):
-    """Code/data archive for an article, taken from its bib `repo` field."""
-    segs = T("Code and data archive for: ") + T(end_sentence(bfield(entry, "title")), i=True)
-    return T(byear(entry)), segs + T(" ") + LINK(bfield(entry, "repo"))
+    """Code/data archive for a paper (its bib `repo` field), written like a citation:
+    marker, authors (year). Code and data archive for: title. link. Uses the paper's contribution."""
+    segs = marker(entry) + author_segments(bfield(entry, "author"), advisee_lookup(entry))
+    segs += T(f" ({byear(entry)}). Code and data archive for: " + end_sentence(bfield(entry, "title")) + " ")
+    return segs + LINK(bfield(entry, "repo"))
 
 
 def repository_row(r):
     """A repository you made or maintain that is not tied to one publication (data/software.yml).
     Fields: title, type (Software or Data), url, description, published (year) or start/end,
-    maintenance (for example active), annotation (for example usage counts)."""
-    segs = T(clean(r["title"]), b=True)
+    maintenance (for example active), annotation (for example usage counts), and an optional
+    contribution (lead, senior, secondary, equal, minor) that prints a marker."""
+    start, end = clean(r.get("start", "")), clean(r.get("end", ""))
+    date = clean(r.get("published", "")) or (years_range(start, end) if end else start)
+    c = clean(r.get("contribution", "")).lower()
+    segs = T(CONTRIB.get(c, c) + " ") if c else []
+    segs += T(clean(r["title"]) + (f" ({date})" if date else ""))
     segs += T(". " + end_sentence(clean(r["description"]))) if r.get("description") else T(".")
     if r.get("maintenance"):
         segs += T(f" Maintenance: {clean(r['maintenance']).capitalize()}.")
@@ -752,9 +763,7 @@ def repository_row(r):
         segs += T(" " + end_sentence(clean(r["annotation"])))
     if r.get("url"):
         segs += T(" ") + LINK(clean(r["url"]))
-    start, end = clean(r.get("start", "")), clean(r.get("end", ""))
-    date = clean(r.get("published", "")) or (years_range(start, end) if end else start)
-    return (year_of(date), sort_key_recent(r)), T(date), segs
+    return (year_of(date), sort_key_recent(r)), segs
 
 
 def software_data_section(b, data, papers):
@@ -772,10 +781,10 @@ def software_data_section(b, data, papers):
     for kind in sorted(groups, key=lambda k: (k != "Software", k != "Data", k)):
         b.section3(kind)
         rows = sorted((repository_row(r) for r in groups[kind]), key=lambda r: r[0], reverse=True)
-        b.entries([(d, x) for _, d, x in rows])
+        b.plain([segs for _, segs in rows])
     if repos:
         b.section3("Code and Data Archives for Publications")
-        b.entries([software_data_row(e) for e in repos])
+        b.numbered([software_data_row(e) for e in repos])
 
 
 def publications_section(b, data):
@@ -788,17 +797,17 @@ def publications_section(b, data):
         b.note([Seg(ADVISEE_LEGEND, u=True)], size=16, space_before=80)
     arts = by_recent([e for e in papers if e.entry_type == "article"])
     b.section3("Refereed Articles")
-    b.plain([journal_entry(e) for e in arts])
+    b.numbered([journal_entry(e) for e in arts])
     cover("Publications: Refereed Articles", len(arts))
     unpub = by_recent([e for e in papers if e.entry_type == "unpublished"])
     if unpub:
         b.section3("Preprints and Manuscripts Under Review")
-        b.plain([simple_entry(e) for e in unpub])
+        b.numbered([simple_entry(e) for e in unpub])
     cover("Publications: Preprints and Manuscripts Under Review", len(unpub))
     reports = by_recent([e for e in papers if e.entry_type in ("techreport", "misc")])
     if reports:
         b.section3("Technical Reports and Public Comments")
-        b.plain([simple_entry(e, with_marker=False) for e in reports])
+        b.numbered([simple_entry(e) for e in reports])
     cover("Publications: Technical Reports and Public Comments", len(reports))
     software_data_section(b, data, papers)
 
@@ -893,7 +902,7 @@ def presentations_section(b, data):
     missing = []
 
     def talk_row(t):
-        title = T(clean(t["title"]), b=True) if not t.get("link") else [Seg(clean(t["title"]), b=True, link=t["link"], color="0000FF", u=True)]
+        title = T(clean(t["title"])) if not t.get("link") else [Seg(clean(t["title"]), link=t["link"], color="0000FF", u=True)]
         loc = f" {clean(t['location'])}," if t.get("location") else ""
         rest = ""
         if t.get("event"):
@@ -903,7 +912,7 @@ def presentations_section(b, data):
         return (T(t["year"]), T(OWN_IN_TEXT + " ", b=True) + title + T(punct + rest))
 
     def conf_row(e):
-        segs = author_segments(bfield(e, "author"))
+        segs = author_segments(bfield(e, "author"), advisee_lookup(e))
         segs += T(" " if segs and segs[-1].text.endswith(".") else ". ")
         segs += T(end_sentence(bfield(e, "title")))
         loc = bfield(e, "location")
@@ -935,6 +944,8 @@ def presentations_section(b, data):
 
     cover("Invited Lectures", len(talks))
     cover("Conference Presentations", sum(len(v) for k, v in groups.items()) - len(talks))
+    if any(advisee_lookup(e) for e in conf):
+        b.note([Seg(ADVISEE_LEGEND, u=True)], size=16, space_before=80)
     if missing:
         gap("scope missing (add `scope:` to talks.yml entries and conferences.bib entries to group as 'International - Oral', etc.)",
             f"{len(missing)} entries")
