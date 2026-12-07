@@ -150,15 +150,15 @@ def format_author(name):
     return last, initials(first)
 
 
-# Bib fields that list people Adam advised, and how each is underlined.
+# Bib fields that list people Adam advised, and how each is underlined:
+# undergraduate = solid, graduate student = dotted, postdoc = dashed.
 # Values are "Last, First" (or just "Last"), several joined by " and ".
-# Give a field a different style (for example "dotted") to tell groups apart;
-# the legend is built from the styles in use.
 ADVISEE_FIELDS = OrderedDict([
-    ("advisedgrad", ("graduate student", "single")),
-    ("advisedpostdoc", ("postdoc", "single")),
     ("advisedundergrad", ("undergraduate", "single")),
+    ("advisedgrad", ("graduate student", "dotted")),
+    ("advisedpostdoc", ("postdoc", "dash")),
 ])
+STYLE_NAMES = {"single": "Solid", "dotted": "Dotted", "dash": "Dashed"}
 
 
 def advisee_lookup(entry):
@@ -179,15 +179,9 @@ def advisee_style(last, ini, advisees):
 
 
 def advisee_legend():
-    by_style = OrderedDict()
-    for _, (label, style) in ADVISEE_FIELDS.items():
-        by_style.setdefault(style, []).append(label)
-    parts = []
-    for style, labels in by_style.items():
-        prefix = "Underline" if style == "single" else f"{style.capitalize()} underline"
-        who = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + ", or " + labels[-1]
-        parts.append(f"{prefix} = {who} advised by A. Pollack")
-    return ";  ".join(parts)
+    parts = [f"{STYLE_NAMES.get(style, style.capitalize())} underline = {label}"
+             for label, style in ADVISEE_FIELDS.values()]
+    return ";  ".join(parts) + "  (advised by A. Pollack)"
 
 
 def author_segments(raw, advisees=None):
@@ -388,15 +382,6 @@ class Builder:
             trows.append([[date], details])
         self.table([1710, 8478], trows, indent=745, cell_style="section2", size=22)
 
-    def numbered(self, rows):
-        """Publication-style table: number | entry."""
-        if not rows:
-            return
-        trows = []
-        for n, segs in enumerate(rows, 1):
-            trows.append([[T(f"{n}.")], [segs]])
-        self.table([641, 9644], trows, indent=727, cell_style=None, size=None)
-
     def plain(self, rows):
         """Publication-style list without numbers: one entry per row."""
         if not rows:
@@ -531,11 +516,14 @@ def term_key(c):
 
 
 def teaching_table(b, courses, require_enrollment):
+    show_enr = require_enrollment or any(c.get("enrollment") for c in courses)
     groups = OrderedDict()
     for c in sorted(courses, key=term_key, reverse=True):
         groups.setdefault((c["title"], c.get("course", "")), []).append(c)
-    rows = [[[T("Term", b=True)], [T("Course#", b=True)], [T("Title", b=True)],
-             [("center", T("Final Enrollment", b=True))]]]
+    head = [[T("Term", b=True)], [T("Course#", b=True)], [T("Title", b=True)]]
+    if show_enr:
+        head.append([("center", T("Final Enrollment", b=True))])
+    rows = [head]
     for (title, course), items in groups.items():
         terms = [T(f"{c['semester']} {c['year']}") for c in items]
         enr = []
@@ -555,28 +543,50 @@ def teaching_table(b, courses, require_enrollment):
             title_segs += T(f", {role}")
         elif role:
             title_segs += T(f", {role}")
-        rows.append([terms, [T(clean(course))], [title_segs], enr])  # course code as recorded
-    b.table([1728, 1500, 4800, 1530], rows, indent=720, borders=True, header_row=True,
-            cell_style=None, size=None)
+        row = [terms, [T(clean(course))], [title_segs]]  # course code as recorded
+        if show_enr:
+            row.append(enr)
+        rows.append(row)
+    widths = [1728, 1500, 4800, 1530] if show_enr else [1728, 1500, 6330]
+    b.table(widths, rows, indent=720, borders=True, header_row=True, cell_style=None, size=None)
+
+
+def teaching_kind(c):
+    """`kind` in teaching.yml: taught (default), ta (assistantship), or guest (guest teaching)."""
+    k = clean(c.get("kind", "")).lower()
+    return k if k in ("ta", "guest") else "taught"
+
+
+def teaching_groups(b, label, courses):
+    by_univ = OrderedDict()
+    for c in sorted(courses, key=term_key, reverse=True):
+        by_univ.setdefault(c["university"], []).append(c)
+    b.label(label)
+    for univ, items in by_univ.items():
+        b.note(T(clean(univ), i=True))
+        teaching_table(b, items, False)
 
 
 def teaching_section(b, data):
     classes = data.yml("teaching")["classes"]
     b.heading("Teaching")
     b.section2("Courses Taught at the University of Iowa")
-    iowa = [c for c in classes if c["university"] == "University of Iowa"]
+    taught = [c for c in classes if teaching_kind(c) == "taught"]
+    iowa = [c for c in taught if c["university"] == "University of Iowa"]
     teaching_table(b, iowa, True)
     cover("Courses Taught at the University of Iowa", len(iowa))
-    others = [c for c in classes if c["university"] != "University of Iowa"]
+    others = [c for c in taught if c["university"] != "University of Iowa"]
     cover("Additional Courses Taught", len(others))
     if others:
-        b.label("Additional Courses Taught")
-        by_univ = OrderedDict()
-        for c in sorted(others, key=term_key, reverse=True):
-            by_univ.setdefault(c["university"], []).append(c)
-        for univ, items in by_univ.items():
-            b.note(T(clean(univ), i=True))
-            teaching_table(b, items, False)
+        teaching_groups(b, "Additional Courses Taught", others)
+    tas = [c for c in classes if teaching_kind(c) == "ta"]
+    cover("Teaching Assistantships", len(tas))
+    if tas:
+        teaching_groups(b, "Teaching Assistantships", tas)
+    guest = [c for c in classes if teaching_kind(c) == "guest"]
+    cover("Guest Teaching", len(guest))
+    if guest:
+        teaching_groups(b, "Guest Teaching", guest)
     b.section2("Student Mentoring")
     mentoring_section(b, data)
     b.rule()
@@ -624,7 +634,7 @@ def marker(entry):
         return T(CONTRIB[c] + " ")
     if c:
         return T(c + " ")
-    return TODO("*", "bib: `contribution` missing (lead/senior/secondary/equal/minor)", entry.key)
+    return TODO("*", "bib: `contribution` missing (lead/senior/secondary/equal/minor)", entry.key) + T(" ")
 
 
 def link_segs(entry):
@@ -680,6 +690,40 @@ def software_data_row(entry):
     return T(byear(entry)), segs + T(" ") + LINK(bfield(entry, "repo"))
 
 
+def repository_row(r):
+    """A repository you made or maintain that is not tied to one publication (data/software.yml)."""
+    segs = T(clean(r["title"]), b=True)
+    if r.get("description"):
+        segs += T(". " + end_sentence(clean(r["description"])))
+    elif not segs[-1].text.endswith("."):
+        segs += T(".")
+    if r.get("url"):
+        segs += T(" ") + LINK(clean(r["url"]))
+    start, end = clean(r.get("start", "")), clean(r.get("end", ""))
+    date = years_range(start, end) if end else start
+    return sort_key_recent(r), T(date), segs
+
+
+def software_data_section(b, data, papers):
+    repos = by_recent([e for e in papers if bfield(e, "repo")])
+    items = data.yml("software", required=False) or []
+    groups = OrderedDict()
+    for r in items:
+        groups.setdefault(clean(r.get("type", "")).title() or "Software", []).append(r)
+    cover("Software and Data: repositories (software.yml)", len(items))
+    cover("Software and Data: publication archives (bib `repo`)", len(repos))
+    if not items and not repos:
+        return
+    b.section2("Software and Data")
+    for kind in sorted(groups, key=lambda k: (k != "Software", k != "Data", k)):
+        b.section3(kind)
+        rows = sorted((repository_row(r) for r in groups[kind]), key=lambda r: r[0], reverse=True)
+        b.entries([(d, x) for _, d, x in rows])
+    if repos:
+        b.section3("Code and Data Archives for Publications")
+        b.entries([software_data_row(e) for e in repos])
+
+
 def publications_section(b, data):
     papers = data.bib("my-papers.bib")
     b.heading("Scholarship")
@@ -703,12 +747,7 @@ def publications_section(b, data):
     b.section3("Preprints and Manuscripts Under Review")
     b.plain([simple_entry(e) for e in unpub])
     cover("Publications In Progress", len(unpub))
-    # Software and data: every article or preprint with a `repo` field (code or data archive)
-    repos = by_recent([e for e in papers if bfield(e, "repo")])
-    if repos:
-        b.section2("Software and Data")
-        b.entries([software_data_row(e) for e in repos])
-    cover("Software and Data (from `repo` fields)", len(repos))
+    software_data_section(b, data, papers)
 
 
 def money(s):
@@ -774,7 +813,8 @@ def presentations_section(b, data):
         if t.get("event"):
             rest += f" {clean(t['event'])},"
         rest += f" {clean(t['org'])}.{loc} {clean(t.get('month', ''))} {t['year']}.".replace(" ,", ",")
-        return (T(t["year"]), T(OWN_IN_TEXT + " ", b=True) + title + T("." + rest))
+        punct = "" if clean(t["title"])[-1:] in ".?!" else "."
+        return (T(t["year"]), T(OWN_IN_TEXT + " ", b=True) + title + T(punct + rest))
 
     def conf_row(e):
         segs = author_segments(bfield(e, "author"), advisee_lookup(e))
@@ -839,7 +879,7 @@ SCOPE_ALIASES = {"policy and practice engagement": "policy", "policy and practic
 # Subheadings under Profession, in print order (set `category:` on a service entry).
 # "Manuscript Review" is built from data/reviews.yml, not service.yml.
 PROFESSION_ORDER = ["Grant and Proposal Review", "Manuscript Review",
-                    "Conference and Session Organization", "Research Network Service"]
+                    "Conference and Session Organization", "Community of Practice Service"]
 
 
 def service_row(e):
