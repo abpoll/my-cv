@@ -984,7 +984,7 @@ def service_row(e):
     scope = clean(e.get("scope", "")).lower()
     if not org and scope == "department":
         org = DEPT
-    segs = T(f"{role}, ", b=True) + T(title) if role else T(title, b=True)
+    segs = T(f"{role}, ") + T(title) if role else T(title)  # no bold in service rows
     if org:
         segs += T(f", {org}")
     date = years_range(e.get("start", ""), e.get("end", ""))
@@ -1030,7 +1030,7 @@ def service_section(b, data):
         title = clean(m["title"])
         t_segs = [Seg(title, link=m["url"], color="0000FF", u=True)] if m.get("url") else T(title)
         pub = clean(m.get("publication", ""))
-        segs = T(pub, b=True) + T(": ") + t_segs + T(".")
+        segs = T(pub) + T(": ") + t_segs + T(".")
         if m.get("annotation"):  # optional: what the coverage was (interview, research covered, ...)
             segs += T(" " + end_sentence(clean(m["annotation"])))
         rows.append((T(str(m["date"])[:4]), segs))
