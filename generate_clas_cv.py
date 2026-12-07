@@ -613,12 +613,10 @@ def mentoring_row(a):
 
 
 def advising_kind(a):
-    """advising: students you advise; committee: graduate committee service; independent study."""
-    if clean(a.get("type", "")) == "Independent Study":
-        return "independent"
-    if clean(a.get("type", "")) == "Graduate" and "committee" in clean(a.get("role", "")).lower():
-        return "committee"
-    return "advising"
+    """By `type`: Graduate Committee and Independent Study get their own sections;
+    everything else (Postdoctoral, Graduate, Undergraduate) is advising."""
+    t = clean(a.get("type", ""))
+    return {"Graduate Committee": "committee", "Independent Study": "independent"}.get(t, "advising")
 
 
 def mentoring_rows(items):
@@ -682,7 +680,6 @@ def journal_entry(entry):
     if vol in ("0", ""):
         vol = num = ""
     if re.fullmatch(r"0+[–-]0+", pages or ""):
-        gap("bib: placeholder volume/pages", entry.key)
         pages = ""
     segs += T(journal, i=True)
     if vol:
@@ -863,7 +860,7 @@ def presentations_section(b, data):
         return (T(t["year"]), T(OWN_IN_TEXT + " ", b=True) + title + T(punct + rest))
 
     def conf_row(e):
-        segs = author_segments(bfield(e, "author"), advisee_lookup(e))
+        segs = author_segments(bfield(e, "author"))
         segs += T(" " if segs and segs[-1].text.endswith(".") else ". ")
         segs += T(end_sentence(bfield(e, "title")))
         loc = bfield(e, "location")
@@ -895,8 +892,6 @@ def presentations_section(b, data):
 
     cover("Invited Lectures", len(talks))
     cover("Conference Presentations", sum(len(v) for k, v in groups.items()) - len(talks))
-    if any(advisee_lookup(e) for e in conf):
-        b.note(T(advisee_legend()))
     if missing:
         gap("scope missing (add `scope:` to talks.yml entries and conferences.bib entries to group as 'International - Oral', etc.)",
             f"{len(missing)} entries")
