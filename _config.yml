@@ -7,7 +7,7 @@ person:
   department: School of Earth, Environment, and Sustainability
   department_link: https://sees.uiowa.edu/
   email: adam-pollack@uiowa.edu
-  # phone: "319-xxx-xxxx"   # optional; printed in the CLAS CV header when set
+  # phone: set in _config.local.yml (git-ignored) so it is not published; printed in the CLAS CV header
   web: https://abpoll.github.io/
   github: abpoll
   googlescholar: mnigw6AAAAAJ

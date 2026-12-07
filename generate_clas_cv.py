@@ -26,6 +26,7 @@ from docx.oxml.ns import nsdecls, qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 CONFIG_FILE = "_config.yml"
+LOCAL_CONFIG_FILE = "_config.local.yml"
 TEMPLATE = os.path.join("templates", "CLAS-Standard-CV-template.docx")
 OUTPUT = os.path.join("docs", "Pollack-CLAS-CV.docx")
 OWN_LAST = "Pollack"
@@ -69,6 +70,9 @@ def clean(value):
 class Data:
     def __init__(self):
         self.config = read_yaml(CONFIG_FILE)
+        if os.path.exists(LOCAL_CONFIG_FILE):  # git-ignored private values, for example the phone number
+            local = read_yaml(LOCAL_CONFIG_FILE) or {}
+            self.config["person"].update(local.get("person", {}))
         self.person = self.config["person"]
         self.dir = self.config["paths"]["yaml_path"]
         self.bib_dir = self.config["paths"]["bib_path"]
@@ -150,15 +154,16 @@ def format_author(name):
     return last, initials(first)
 
 
-# Bib fields that list people Adam advised, and how each is underlined:
-# graduate student = solid, postdoc = dashed, undergraduate = dotted.
-# Values are "Last, First" (or just "Last"), several joined by " and ".
+# Bib fields that list people Adam advised. All are underlined the same way (a single
+# underline). Values are "Last, First" (or just "Last"), several joined by " and ".
+# The three fields keep the kind of advisee in the data; give a field another style
+# (for example "dotted" or "dash") to tell the groups apart in print.
 ADVISEE_FIELDS = OrderedDict([
     ("advisedgrad", ("graduate student", "single")),
-    ("advisedpostdoc", ("postdoc", "dash")),
-    ("advisedundergrad", ("undergraduate", "dotted")),
+    ("advisedpostdoc", ("postdoc", "single")),
+    ("advisedundergrad", ("undergraduate", "single")),
 ])
-STYLE_NAMES = {"single": "Solid", "dotted": "Dotted", "dash": "Dashed"}
+ADVISEE_LEGEND = "Underlined = student/postdoctoral advisee"
 
 
 def advisee_lookup(entry):
@@ -176,12 +181,6 @@ def advisee_style(last, ini, advisees):
         if a_last == last.lower() and (not a_ini or not ini or a_ini == ini[:1].upper()):
             return style
     return None
-
-
-def advisee_legend():
-    parts = [f"{STYLE_NAMES.get(style, style.capitalize())} underline = {label}"
-             for label, style in ADVISEE_FIELDS.values()]
-    return ";  ".join(parts) + "  (advised by A. Pollack)"
 
 
 def author_segments(raw, advisees=None):
@@ -310,21 +309,34 @@ class Builder:
     def heading(self, text):
         self.add(self.para_xml(T(text), style="heading", keep_next=True, left=0, size=26))
 
+    depth = 2  # nesting level of the current heading; sets table indents (see entries)
+
     def section2(self, text):
+        """Bold heading, indented 0.25in (as in Dannenberg's CV)."""
+        self.depth = 2
         self.add(self.para_xml(T(text, b=True), style="section2", keep_next=True,
-                               left=0, first_line=0))
+                               left=360, first_line=0, space_before=120, space_after=40))
 
     def section3(self, text):
-        self.add(self.para_xml(T(text, b=True, i=True), style="section3", keep_next=True, left=0))
+        """Bold italic subheading indented 0.5in, with no underline (the template's section3 style underlines)."""
+        self.depth = 3
+        self.add(self.para_xml(T(text, b=True, i=True, u="none"), style="section3", keep_next=True,
+                               left=720, space_before=80, space_after=80))
 
     def label(self, text):
-        self.add(self.para_xml(T(text, b=True), keep_next=True))
+        self.section3(text)
 
-    def note(self, segs):
-        self.add(self.para_xml(segs, style="section2", left=0, first_line=0, size=20))
+    def note(self, segs, left=360, size=20, space_before=None):
+        self.add(self.para_xml(segs, style="section2", left=left, first_line=0, size=size,
+                               space_before=space_before))
+
+    def italic_line(self, text, left=900):
+        """Small italic grouping line (for example an institution) above a table."""
+        self.add(self.para_xml(T(text, i=True), style="section2", keep_next=True, left=left,
+                               first_line=0, size=22, space_before=40, space_after=40))
 
     def table(self, widths, rows, indent=745, borders=False, header_row=False,
-              cell_style=None, size=None, hanging=False):
+              cell_style=None, size=None, hanging=False, space_after=None):
         """rows: list of rows; row: list of cells; cell: list of paragraphs;
         paragraph: list of Seg (or ('center', [Seg]))."""
         total = sum(widths)
@@ -353,11 +365,13 @@ class Builder:
                 out.append(f'<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/>{tcb}</w:tcPr>')
                 if not cell:
                     cell = [[]]
-                for p in cell:
+                for p_i, p in enumerate(cell):
                     jc = None
                     if isinstance(p, tuple):
                         jc, p = p
                     kw = dict(style=cell_style, size=size, jc=jc)
+                    if space_after is not None and p_i == len(cell) - 1:
+                        kw["space_after"] = space_after  # gap between rows, after a cell's last line
                     if cell_style in ("section2", "content1"):
                         kw["left"] = 0
                     if cell_style == "section2":
@@ -371,8 +385,9 @@ class Builder:
         self.add("".join(out))
         self.spacer(8)
 
-    def entries(self, rows):
-        """Two-column 'date | details' table as in the CLAS template."""
+    def entries(self, rows, indent=None, date_width=1710):
+        """Two-column 'date | details' table as in the CLAS template. Indented further
+        under a subheading (section3), like Dannenberg's CV."""
         if not rows:
             return
         trows = []
@@ -380,13 +395,17 @@ class Builder:
             if details and not isinstance(details[0], list):
                 details = [details]
             trows.append([[date], details])
-        self.table([1710, 8478], trows, indent=745, cell_style="section2", size=22)
+        if indent is None:
+            indent = 900 if self.depth >= 3 else 745
+        details = 10800 - indent - date_width
+        self.table([date_width, details], trows, indent=indent, cell_style="section2", size=22, space_after=60)
 
     def plain(self, rows):
         """Publication-style list without numbers: one entry per row."""
         if not rows:
             return
-        self.table([10285], [[[segs]] for segs in rows], indent=727, cell_style=None, size=None)
+        self.table([10285], [[[segs]] for segs in rows], indent=727, cell_style=None, size=None,
+                   space_after=80)
 
 
 # -------------------------------------------------------------------- sections
@@ -557,13 +576,18 @@ def teaching_kind(c):
     return k if k in ("ta", "guest") else "taught"
 
 
+# Dannenberg's CLAS CV lists only courses taught. Set to True to also print teaching
+# assistantships and guest teaching (rows with kind: ta / guest in teaching.yml).
+INCLUDE_TA_AND_GUEST_TEACHING = False
+
+
 def teaching_groups(b, label, courses):
     by_univ = OrderedDict()
     for c in sorted(courses, key=term_key, reverse=True):
         by_univ.setdefault(c["university"], []).append(c)
-    b.label(label)
+    b.section3(label)
     for univ, items in by_univ.items():
-        b.note(T(clean(univ), i=True))
+        b.italic_line(clean(univ), left=900)
         teaching_table(b, items, False)
 
 
@@ -580,13 +604,14 @@ def teaching_section(b, data):
     if others:
         teaching_groups(b, "Additional Courses Taught", others)
     tas = [c for c in classes if teaching_kind(c) == "ta"]
-    cover("Teaching Assistantships", len(tas))
-    if tas:
-        teaching_groups(b, "Teaching Assistantships", tas)
     guest = [c for c in classes if teaching_kind(c) == "guest"]
-    cover("Guest Teaching", len(guest))
-    if guest:
-        teaching_groups(b, "Guest Teaching", guest)
+    cover("Teaching Assistantships (not printed in CLAS CV)", len(tas))
+    cover("Guest Teaching (not printed in CLAS CV)", len(guest))
+    if INCLUDE_TA_AND_GUEST_TEACHING:
+        if tas:
+            teaching_groups(b, "Teaching Assistantships", tas)
+        if guest:
+            teaching_groups(b, "Guest Teaching", guest)
     mentoring_section(b, data)
     b.rule()
 
@@ -595,8 +620,7 @@ MENTOR_TYPES = ["Postdoctoral", "Graduate", "Undergraduate"]
 
 
 def mentoring_row(a):
-    end = clean(a.get("end", ""))
-    status = "In progress" if end.lower() == "present" else "Completed"
+    """(sort key, years, [name line, role line]); the institution is the grouping line above."""
     role = clean(a.get("role", ""))
     if a.get("degree"):
         role = f"{clean(a['degree'])} {role}".strip()
@@ -605,11 +629,11 @@ def mentoring_row(a):
     else:
         who = last_first(a["name"])
     field = clean(a.get("field", ""))
-    det = T(who, b=True) + T(f", {field}, {clean(a['university'])}; {role}; {status}")
-    if a.get("funding"):  # optional: funding source (fellowship, grant program, ...)
-        det += T(f"; Funding: {clean(a['funding'])}")
+    lines = [T(who, b=True) + (T(f", {field}") if field else [])]
+    if role:
+        lines.append(T(role))
     date = f"{mon_year(a['start'], a.get('start_month', ''))} - {mon_year(a['end'], a.get('end_month', ''))}"
-    return sort_key_recent(a), T(date), det
+    return sort_key_recent(a), T(date), lines
 
 
 def advising_kind(a):
@@ -619,13 +643,20 @@ def advising_kind(a):
     return {"Graduate Committee": "committee", "Independent Study": "independent"}.get(t, "advising")
 
 
-def mentoring_rows(items):
-    rows = sorted((mentoring_row(a) for a in items), key=lambda r: r[0], reverse=True)
-    return [(d, x) for _, d, x in rows]
+def mentoring_blocks(b, items, section_level=False):
+    """Group by institution (italic line, most recent first), then one table per institution."""
+    by_univ = OrderedDict()
+    for a in sorted(items, key=sort_key_recent, reverse=True):
+        by_univ.setdefault(clean(a["university"]), []).append(a)
+    label_left, indent = (540, 720) if section_level else (900, 1080)
+    for univ, group in by_univ.items():
+        b.italic_line(univ, left=label_left)
+        rows = sorted((mentoring_row(a) for a in group), key=lambda r: r[0], reverse=True)
+        b.entries([(d, x) for _, d, x in rows], indent=indent, date_width=1400)
 
 
 def mentoring_section(b, data):
-    """Student Mentoring (advisees only), then Graduate Committees and Independent Study."""
+    """Student Mentoring (advisees only, most senior first), then Graduate Committees and Independent Study."""
     adv = data.yml("advising")["advising"]
     advisees = [a for a in adv if advising_kind(a) == "advising"]
     cover("Student Mentoring (advisees)", len(advisees))
@@ -634,14 +665,14 @@ def mentoring_section(b, data):
         items = [a for a in advisees if clean(a.get("type", "")) == t]
         if items:
             b.section3(t)
-            b.entries(mentoring_rows(items))
+            mentoring_blocks(b, items)
     for kind, label in (("committee", "Graduate Committee Membership"),
                         ("independent", "Independent Study Instruction")):
         items = [a for a in adv if advising_kind(a) == kind]
         cover(label, len(items))
         if items:
             b.section2(label)
-            b.entries(mentoring_rows(items))
+            mentoring_blocks(b, items, section_level=True)
 
 
 CONTRIB = {"lead": "*", "senior": "*", "secondary": "**", "equal": "***", "minor": "****"}
@@ -710,17 +741,20 @@ def software_data_row(entry):
 
 
 def repository_row(r):
-    """A repository you made or maintain that is not tied to one publication (data/software.yml)."""
+    """A repository you made or maintain that is not tied to one publication (data/software.yml).
+    Fields: title, type (Software or Data), url, description, published (year) or start/end,
+    maintenance (for example active), annotation (for example usage counts)."""
     segs = T(clean(r["title"]), b=True)
-    if r.get("description"):
-        segs += T(". " + end_sentence(clean(r["description"])))
-    elif not segs[-1].text.endswith("."):
-        segs += T(".")
+    segs += T(". " + end_sentence(clean(r["description"]))) if r.get("description") else T(".")
+    if r.get("maintenance"):
+        segs += T(f" Maintenance: {clean(r['maintenance']).capitalize()}.")
+    if r.get("annotation"):
+        segs += T(" " + end_sentence(clean(r["annotation"])))
     if r.get("url"):
         segs += T(" ") + LINK(clean(r["url"]))
     start, end = clean(r.get("start", "")), clean(r.get("end", ""))
-    date = years_range(start, end) if end else start
-    return sort_key_recent(r), T(date), segs
+    date = clean(r.get("published", "")) or (years_range(start, end) if end else start)
+    return (year_of(date), sort_key_recent(r)), T(date), segs
 
 
 def software_data_section(b, data, papers):
@@ -728,7 +762,8 @@ def software_data_section(b, data, papers):
     items = data.yml("software", required=False) or []
     groups = OrderedDict()
     for r in items:
-        groups.setdefault(clean(r.get("type", "")).title() or "Software", []).append(r)
+        kind = clean(r.get("type", "")).title() or "Software"
+        groups.setdefault({"Dataset": "Data", "Datasets": "Data"}.get(kind, kind), []).append(r)
     cover("Software and Data: repositories (software.yml)", len(items))
     cover("Software and Data: publication archives (bib `repo`)", len(repos))
     if not items and not repos:
@@ -747,25 +782,24 @@ def publications_section(b, data):
     papers = data.bib("my-papers.bib")
     b.heading("Scholarship")
     b.section2("Publications")
-    b.note(T("CLAS * System:  * = Senior Author, Major Contribution,  ** = Secondary Contribution,  "
-             "*** = Equal Contribution,  **** = Minor Contribution"))
-    uses_advisees = any(advisee_lookup(e) for e in papers)
-    if uses_advisees:
-        b.note(T(advisee_legend()))
+    b.note([Seg("CLAS * System:  * = Senior Author, Major Contribution,  ** = Secondary Contribution,  "
+                "*** = Equal Contribution,  **** = Minor Contribution", b=True)], size=16)
+    if any(advisee_lookup(e) for e in papers):
+        b.note([Seg(ADVISEE_LEGEND, u=True)], size=16, space_before=80)
     arts = by_recent([e for e in papers if e.entry_type == "article"])
     b.section3("Refereed Articles")
     b.plain([journal_entry(e) for e in arts])
     cover("Publications: Refereed Articles", len(arts))
+    unpub = by_recent([e for e in papers if e.entry_type == "unpublished"])
+    if unpub:
+        b.section3("Preprints and Manuscripts Under Review")
+        b.plain([simple_entry(e) for e in unpub])
+    cover("Publications: Preprints and Manuscripts Under Review", len(unpub))
     reports = by_recent([e for e in papers if e.entry_type in ("techreport", "misc")])
     if reports:
         b.section3("Technical Reports and Public Comments")
         b.plain([simple_entry(e, with_marker=False) for e in reports])
     cover("Publications: Technical Reports and Public Comments", len(reports))
-    unpub = by_recent([e for e in papers if e.entry_type == "unpublished"])
-    b.section2("Publications In Progress")
-    b.section3("Preprints and Manuscripts Under Review")
-    b.plain([simple_entry(e) for e in unpub])
-    cover("Publications In Progress", len(unpub))
     software_data_section(b, data, papers)
 
 
@@ -790,6 +824,10 @@ def grant_personnel(g):
     pers = []
     if g.get("PI") and clean(g["PI"]).split()[-1] != OWN_LAST:
         pers = [f"PI: {clean(g['PI'])}", f"{short}: A. Pollack"]
+    elif g.get("student"):
+        pers = ["PI: A. Pollack"]  # name yourself when a student is listed, as in Dannenberg's CV
+    if g.get("student"):  # undergraduate research awards: "Student: A. Strahorn"
+        pers.append(f"Student: {clean(g['student'])}")
     if g.get("personnel"):  # optional: free text, e.g. "Co-PI: Jane Doe"
         pers += [x.strip() for x in clean(g["personnel"]).split(";") if x.strip()]
     return pers
@@ -818,8 +856,13 @@ def grants_section(b, data):
         rows = [head]
         for g, pers in zip(items, people):
             award = clean(g.get("number", ""))  # optional: not every grant has one
-            src = T(clean(g["funder"]) + (f" #{award}" if award else ""))
-            amount = [T(money(g["amount"]))]
+            program = clean(g.get("award", ""))  # optional: program name, e.g. ICRU
+            src = T(clean(g["funder"]) + (f" ({program})" if program else "") + (f" #{award}" if award else ""))
+            if g.get("amount"):
+                amount = [T(money(g["amount"]))]
+            else:
+                amount = TODO("amount", "grants.yml: `amount` missing", clean(g["title"])[:50])
+                amount = [amount]
             if g.get("ui_amount"):
                 amount = [T(f"UI: {money(g['ui_amount'])}"), T(f"Total: {money(g['amount'])}")]
             row = [[T(years_range(g["start"], g["end"]))], amount, [src]]

@@ -330,3 +330,6 @@ build-docs/
 
 # Word lock files
 ~$*
+
+# private config overrides (phone number)
+_config.local.yml
